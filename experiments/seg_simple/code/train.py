@@ -106,12 +106,13 @@ def run(job, device, wandb_on=True):
             break
         epoch = st["epoch"] + 1
         t0 = time.time()
+        net.epoch = epoch                                # for a schedule of the commit size (phase adabatch)
         conf = net.train_epoch(data.x["train"], data.y["train"])
         sync(dev)
         t1 = time.time()
         val, pred = score(net, data, "val")
         t2 = time.time()
-        row = {"epoch": epoch, "train_s": t1 - t0, "eval_s": t2 - t1,
+        row = {"epoch": epoch, "train_s": t1 - t0, "eval_s": t2 - t1, "commit": getattr(net, "commit", None),
                **{f"train_running_{k}": v for k, v in conf.metrics().items()},
                **{f"val_{k}": v for k, v in val.items() if k != "ms_per_image"}, **net.info()}
         if val["mIoU"] > st["best"]:

@@ -331,6 +331,21 @@ def report(upload=False):
     L += table(["model", "clauses per class", "val mIoU", "val polyp IoU", "test mIoU", "test polyp IoU", "train − val", "epochs",
                 "s / epoch", "literals, smallest", "literals, largest"], mrows)
 
+    L += ["## Commit size and AdaBatch schedules (phase `adabatch`, issue #27)", "",
+          "The reference model of phase `multi` with another number of pixels per commit. In a schedule the size doubles "
+          "(or halves) every given number of epochs. Seconds per epoch are the mean over the run.", ""]
+    arows = []
+    for cm in (128,) + tuple(JOBS.ADA_ARMS):
+        c = JOBS.multi_job(commit=cm)["cell"]
+        lab = f"fixed {cm}" + (" (reference)" if cm == 128 else "") if isinstance(cm, int) else \
+            f"{cm['start']} to {cm['end']}, {'doubling' if cm['end'] > cm['start'] else 'halving'} every {cm['every']} epochs"
+        rs = [r for r in (done(f"{c}__s{s}") for s in range(3)) if r]
+        arows.append([lab, ms(vals(c)), ms(vals(c, "val", "IoU_polyp")), ms(vals(c, "test")), ms(vals(c, "test", "IoU_polyp")),
+                      ms(vals(c, None, "best_epoch"), 0), ms(vals(c, None, "epochs"), 0), ms(vals(c, None, "s_per_epoch"), 1),
+                      ms([r["wall_s"] / 3600 for r in rs], 2)])
+    L += table(["pixels per commit", "val mIoU", "val polyp IoU", "test mIoU", "test polyp IoU", "best epoch", "epochs", "s / epoch",
+                "GPU-hours per run"], arows)
+
     # ---------------------------------------------------------------- verdicts
     L += ["## Hypotheses", ""]
     V = []

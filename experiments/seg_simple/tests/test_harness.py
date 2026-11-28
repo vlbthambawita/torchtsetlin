@@ -9,7 +9,7 @@ import jobs as JOBS
 from common import IGNORE, WINDOW, model_dir, read_json, record_path
 from data import (Data, augment, boundary_band, cache_path, encode, floors, manifest, planes, pool_planes, position_planes,
                   sample_pixels, sym, sym_inv)
-from models import Confusion, Net
+from models import Confusion, Net, commit_size
 
 DEV = "cuda:0" if torch.cuda.is_available() else "cpu"
 needs_data = pytest.mark.skipif(not cache_path().exists(), reason="data cache missing: run ./setup.sh")
@@ -83,6 +83,7 @@ def test_T5_job_list():
     assert len(n["multi"]) == 27 and len({j["cell"] for j in n["multi"]}) == 9
     assert all(j["n"] == sum(j["counts"]) and j["k"] == max(j["sizes"]) and j["px"] == 256 for j in n["multi"])
     assert JOBS.multi_job()["tag"] == "multi.k3-5-9-17-25.n80x5.T4.px256__s0" and JOBS.multi_job(sizes=(9,))["counts"] == [400]
+    assert len(n["adabatch"]) == 15 and not {j["tag"] for j in n["adabatch"]} & {j["tag"] for j in n["multi"]}
     assert JOBS.coarse_job()["tag"] == "cell.c16.w64.k5.T4.n400.px256__s0"
     tags = [j["tag"] for j in JOBS.all_jobs(JOBS.PHASES)[0]]
     assert len(tags) == len(set(tags))
@@ -297,5 +298,32 @@ def test_multi_model_resumes(joint):
         a, b = read_json(record_path(whole["tag"])), read_json(record_path(part["tag"]))
         assert [r["val_mIoU"] for r in a["history"]] == [r["val_mIoU"] for r in b["history"]]
         assert a["model"]["clauses_total"] == 80 and "literals_per_clause_k9" in a["model"] and "floors" in a
+    finally:
+        _clean(whole["tag"], part["tag"])
+
+
+def test_commit_size_schedule():
+    up, down = {"start": 16, "end": 1024, "every": 5}, {"start": 1024, "end": 16, "every": 5}
+    assert [commit_size({"commit": up}, e) for e in (1, 5, 6, 10, 11, 30, 31, 200)] == [16, 16, 32, 32, 64, 512, 1024, 1024]
+    assert [commit_size({"commit": down}, e) for e in (1, 5, 6, 31, 200)] == [1024, 1024, 512, 16, 16]
+    assert commit_size({"commit": 64}, 9) == 64 and commit_size({}, 9) == 128
+    assert JOBS.multi_job(commit=up)["tag"] == "multi.k3-5-9-17-25.n80x5.T4.ada16-1024e5.px256__s0"
+    assert JOBS.multi_job(commit=128)["tag"] == JOBS.multi_job()["tag"]
+
+
+@needs_data
+def test_scheduled_commit_size_resumes():
+    import train
+    kw = dict(px=64, sizes=(3, 9), counts=(20, 20), pool_n=64, commit={"start": 8, "end": 64, "every": 1}, limit=16,
+              phase="smoke", group="t")
+    whole, part = JOBS.multi_job(max_epochs=5, prefix="t10whole-", **kw), JOBS.multi_job(max_epochs=3, prefix="t10part-", **kw)
+    _clean(whole["tag"], part["tag"])
+    try:
+        assert train.run(whole, DEV, wandb_on=False) == 0
+        assert train.run(part, DEV, wandb_on=False) == 0
+        assert train.run({**part, "max_epochs": 5}, DEV, wandb_on=False) == 0
+        a, b = read_json(record_path(whole["tag"])), read_json(record_path(part["tag"]))
+        assert [r["commit"] for r in a["history"]] == [8, 16, 32, 64, 64] == [r["commit"] for r in b["history"]]
+        assert [r["val_mIoU"] for r in a["history"]] == [r["val_mIoU"] for r in b["history"]]
     finally:
         _clean(whole["tag"], part["tag"])

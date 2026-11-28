@@ -15,6 +15,7 @@ after the plan was fixed is written here with its reason.
 | D8 | The plan has no phase after `conv3d`. | Phase `improve` (2026-11-27, asked for by the user after the main results): 5 arms × 3 seeds at 400 clauses per class, model kind `pool` (README, "Phase `improve`"). | Every main run scored at the level of the position prior. The October programme measured +0.05 mIoU from pixels sampled across images plus a wide OR pyramid; the adaptive-threshold bits did best in the heads of `mask_rcnn_tm`. Rule C5 (the tutorial's fixed model) holds for the earlier phases; this phase changes the training order and the input bits on purpose, and nothing else (T, s, commit size, position bits, weighted clauses stay). The sampling recipe (512 pixels, shares 0.25 / 0.25) is the October finalist's, not tuned here. |
 | D9 | — | Phase `coarse` (2026-11-27, asked for by the user after the `improve` results): model kind `cell` on **256 px** images (the user, same day), 10 arms × 3 seeds (README, "Phase `coarse`"). | The `improve` arms gained at most +0.02 test mIoU and their polyp IoU equals the position prior's. Before any two-step model (coarse map, then outline) is built, the coarse step is tested alone. Cell 16 and window 64 keep the image-to-cell and cell-to-window ratios small enough to price (below); one arm repeats the same field of view at 64 px. The largest window is 96, not 128: a 128 px window took about 10 minutes per epoch locally (LIBRARY_GAPS SS-5). Rule set here: if an arm without `.pos` beats the position prior on test mIoU by more than twice the paired standard error and its polyp IoU passes 0.35, the refinement step is worth building; otherwise the Booleanized input, not the per-pixel design, is the limit for these models. |
 | D10 | — | Phase `multi` (2026-11-28, the user's idea, to be tested before any library change): model kind `multi` on 256 px images, 9 arms × 3 seeds (README, "Phase `multi`"). | Sizes 3, 5, 9, 17, 25 are the user's. Choices made here: the groups learn from one joint vote sum (rule `sum` of `joint_wide.py`; one arm trains them apart as the control), equal clause counts in the reference, 400 clauses per class in total so that the single-size controls and the earlier phases compare, T4 planes at full resolution in every size (no pooling), the position bits in every group, the pixel sampling of phase `improve`. The joint code is loaded from `experiments/mask_rcnn_tm`; a change there changes this phase. |
+| D11 | — | Phase `adabatch` (2026-11-28, issue #27, the user: "try this with the segmentation examples"): 5 arms × 3 seeds on the reference model of phase `multi` (README, "Phase `adabatch`"). | Chosen here: sizes 16 to 1 024 (128 is the value used so far, in the middle on a log scale), doubling every 5 and every 10 epochs (the paper doubles every 20 of about 100 epochs; runs here stop after 30 epochs without progress), fixed 16 and 1 024 as controls, and the reverse schedule as a control for "any change of the size". Only the batch schedule of the paper applies: there is no learning rate to rescale. |
 
 ## Observations before any run on the server (local RTX 3090, not results)
 
@@ -72,6 +73,22 @@ after the plan was fixed is written here with its reason.
 - After two epochs the large groups held many literals per clause (3 × 3: 22, 9 × 9: 126, 25 × 25: 627 in the
   reference; 1 777 for 25 × 25 with 320 clauses per size), and validation mIoU was 0.39 to 0.53. If the clauses
   of the large groups stay this long, a clause budget for them is the next thing to try; it is not in this phase.
+
+## Observations before the `adabatch` runs (local RTX 3090, two epochs, seed 0, not results)
+
+| Pixels per commit | Train s / epoch | Val mIoU after 2 epochs | Literals per clause (3 × 3 … 25 × 25) |
+|---|---|---|---|
+| 16 | 122 | 0.525, 0.546 | 4, 4, 6, 6, 5 |
+| 128 (from the `multi` check) | 29 | 0.480, 0.527 | 22, 51, 126, 346, 627 |
+| 1 024 | 31 | 0.425, 0.425 (all background) | 81, 205, 638, 2 248, 4 862 |
+
+- The commit size decides the clause length: the larger the commit, the longer the clauses, and at 1 024 the
+  model predicts background everywhere after two epochs. This is two epochs of one seed, so it says where to
+  look, not what the answer is.
+- A large commit is not faster here (31 s against 29 s): gathering the neighbourhoods costs more than the
+  commits. Size 16 costs four times more. AdaBatch therefore cannot save time in this harness beyond the cost
+  of its small early epochs; its test here is about quality.
+- At about 100 epochs a fixed-16 run is roughly 3.5 GPU-hours on a 3090; the phase is about 25 GPU-hours.
 
 ## Not built
 

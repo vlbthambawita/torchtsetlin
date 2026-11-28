@@ -41,6 +41,7 @@ Phases, to be opened one after the other with the same argument in every session
 | `improve` | `./run_gpuK.sh improve` | pixels sampled across images, wide OR pyramid, adaptive-threshold bits; 5 arms × 3 seeds = 15 runs (added 2026-11-27, `DECISIONS.md` D8) |
 | `coarse` | `./run_gpuK.sh coarse` | 256 px images: convolutional machines that classify 16×16-pixel cells from a window; 10 arms × 3 seeds = 30 runs (added 2026-11-27, `DECISIONS.md` D9) |
 | `multi` | `./run_gpuK.sh multi` | 256 px images: clause groups of several neighbourhood sizes per pixel with one joint vote sum; 9 arms × 3 seeds = 27 runs (added 2026-11-28, `DECISIONS.md` D10) |
+| `adabatch` | `./run_gpuK.sh adabatch` | the `multi` reference with commit sizes 16 and 1 024 and three AdaBatch schedules (issue #27); 5 arms × 3 seeds = 15 runs (added 2026-11-28, `DECISIONS.md` D11) |
 
 Read `./status.sh` after `price` and after `price3d`: it prints the projected GPU-hours against the caps of the
 plan (160 without the 3D phase, 50 for it). Over a cap, apply the trimming rule of the plan before starting.
@@ -135,6 +136,26 @@ The record of a run holds the included literals per clause of every group (`lite
 the floors at 256 px. Implementation: every group is a library machine fed the pixel's neighbourhood as a 1 × 1
 image; the joint feedback is the team code of `experiments/mask_rcnn_tm/code/joint_wide.py`, loaded from there.
 Needs the 256 px cache (`python code/data.py`).
+
+## Phase `adabatch`
+
+Issue #27 asks for AdaBatch (arXiv:1712.02029): train with a small batch first and double it at fixed intervals.
+For a Tsetlin machine the batch is the number of examples whose feedback is summed before the automata move;
+here that is the number of pixels per commit. The phase tries it on the reference model of phase `multi`
+(five neighbourhood sizes, 80 clauses per class each, 256 px), where the fixed size was 128.
+
+| Arm (tag suffix) | Pixels per commit |
+|---|---|
+| (none) | 128, fixed: the reference of phase `multi` |
+| `.b16`, `.b1024` | 16 and 1 024, fixed: what the size alone does |
+| `.ada16-1024e5` | 16, doubling every 5 epochs up to 1 024 (reached at epoch 31) |
+| `.ada16-1024e10` | 16, doubling every 10 epochs (1 024 at epoch 61) |
+| `.ada1024-16e5` | 1 024, halving every 5 epochs down to 16: the reverse order, as a control |
+
+Nothing else changes: the same pixels per epoch (512 per image), T, s and early stopping. The history of a run
+holds the commit size of every epoch (`commit`). AdaBatch also rescales the learning rate when the batch grows;
+a Tsetlin machine has no learning rate, so only the batch schedule is taken over. The schedule lives in the
+harness (`code/models.py`, `commit_size`); the library is not changed.
 
 ## Several runners per GPU
 

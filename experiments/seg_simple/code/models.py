@@ -41,6 +41,22 @@ def joint_wide():
     return sys.modules["joint_wide"]
 
 
+def commit_size(job, epoch):
+    """Pixels per commit in ``epoch`` (from 1). ``job["commit"]`` is a number, or an AdaBatch schedule
+    ``{"start", "end", "every"}``: the size doubles every ``every`` epochs from ``start`` up to ``end``
+    (issue #27, arXiv:1712.02029)."""
+    c = job.get("commit", COMMIT)
+    if isinstance(c, dict):
+        step = (epoch - 1) // c["every"]
+        return int(min(c["end"], c["start"] * 2 ** step) if c["end"] >= c["start"] else max(c["end"], c["start"] // 2 ** step))
+    return int(c)
+
+
+def max_commit(job):
+    c = job.get("commit", COMMIT)
+    return int(max(c["start"], c["end"]) if isinstance(c, dict) else c)
+
+
 class MultiSize:
     """Groups of clauses that read neighbourhoods of different sizes around one pixel.
 
@@ -53,7 +69,7 @@ class MultiSize:
         jw = joint_wide()
         self.sizes, self.kmax, self.pos = list(job["sizes"]), max(job["sizes"]), job["pos"]
         self.members = [jw.JointConv(2, c, T=T_of(c), s=10.0, patch_size=1, position_encoding=False, weighted=True,
-                                     n_states=100).joint_setup(COMMIT).to(device) for c in job["counts"]]
+                                     n_states=100).joint_setup(max_commit(job)).to(device) for c in job["counts"]]
         self.joint = bool(job["joint"]) and len(self.members) > 1
         self.team = jw.JointTeam([f"k{k}" for k in self.sizes], self.members, "sum") if self.joint else None
         self._posp = None
@@ -264,8 +280,9 @@ class Net:
         b, pix = b[order], idx.flatten()[order]
         yy, xx = pix // W, pix % W
         lab = y[b, yy, xx]
-        for i in range(0, b.numel() - COMMIT + 1, COMMIT):                                    # full commits only
-            j = slice(i, i + COMMIT)
+        self.commit = n = commit_size(job, getattr(self, "epoch", 1))                         # train.py sets the epoch
+        for i in range(0, b.numel() - n + 1, n):                                              # full commits only
+            j = slice(i, i + n)
             v = self.m.update(self.m.inputs(P, b[j], yy[j], xx[j]), lab[j])
             conf.add(v.argmax(1), lab[j])
         return conf

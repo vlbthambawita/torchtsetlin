@@ -10,6 +10,7 @@ Phases, in the order they are meant to run:
     improve   pixels sampled across images, wide OR pyramid, adaptive-threshold bits (15 runs)
     coarse    convolutional machines that classify cells of a 256 px image from a window (30 runs)
     multi     clause groups of several neighbourhood sizes per pixel, one joint vote sum   (27 runs)
+    adabatch  the multi reference with other commit sizes and AdaBatch schedules (issue #27) (15 runs)
 
 Tags: ``n<n>.k<k>[.<arm>...]__s<seed>`` for dense models, ``win2d.<enc>.k<k>.n<n>__s<seed>`` and
 ``win3d.<enc>.k<k>.d<kd>.n<n>__s<seed>`` for window models, ``pool.<enc>.s<largest scale>.n<n>__s<seed>`` for the
@@ -20,7 +21,7 @@ models of phase ``improve``, ``cell.c<cell>.w<window>.k<k>.<enc>.n<n>__s<seed>``
 from common import SAMPLED, WINDOW, is_done
 from data import DEPTH
 
-PHASES = ["price", "main", "side", "wide", "price3d", "conv3d", "improve", "coarse", "multi"]
+PHASES = ["price", "main", "side", "wide", "price3d", "conv3d", "improve", "coarse", "multi", "adabatch"]
 SEEDS = (0, 1, 2)
 CLAUSE_LINE = [(n, 3) for n in (50, 100, 200, 400, 800, 1600, 3200)]
 PATCH_LINE = [(400, k) for k in (1, 3, 5, 7, 9, 13)]
@@ -40,6 +41,8 @@ MULTI_SIZES = (3, 5, 9, 17, 25)                                      # neighbour
 MULTI_ARMS = (dict(), dict(sizes=(3,), counts=(400,)), dict(sizes=(9,), counts=(400,)), dict(sizes=(25,), counts=(400,)),
               dict(counts=(160, 100, 80, 40, 20)), dict(counts=(20, 40, 80, 100, 160)), dict(counts=(320,) * 5),
               dict(enc="T4+AG"), dict(joint=False))
+ADA_ARMS = (16, 1024, {"start": 16, "end": 1024, "every": 5}, {"start": 16, "end": 1024, "every": 10},
+            {"start": 1024, "end": 16, "every": 5})                  # the last halves: the reverse schedule, as a control
 ASSUMED_EPOCHS = {"none": 150, "sym": 200}                           # cost projection only
 
 
@@ -49,7 +52,9 @@ def J(phase, group, model="dense", n=400, k=3, kd=None, enc="T4", pos=True, t_ra
         sizes, counts, joint = list(kw["sizes"]), list(kw["counts"]), kw.get("joint", True)
         assert len(sizes) == len(counts) and sizes == sorted(sizes) and all(z % 2 == 1 for z in sizes), (sizes, counts)
         cn = f"{counts[0]}x{len(counts)}" if len(set(counts)) == 1 and len(counts) > 1 else "-".join(map(str, counts))
-        t = f"multi.k{'-'.join(map(str, sizes))}.n{cn}.{enc}" + ("" if pos else ".nopos") + ("" if joint else ".indep") \
+        cm = kw.get("commit", 128)
+        cs = "" if cm == 128 else f".b{cm}" if isinstance(cm, int) else f".ada{cm['start']}-{cm['end']}e{cm['every']}"
+        t = f"multi.k{'-'.join(map(str, sizes))}.n{cn}.{enc}" + ("" if pos else ".nopos") + ("" if joint else ".indep") + cs \
             + (f".px{px}" if px != 64 else "")
         n, k, kw = sum(counts), max(sizes), {**POOL, **kw, "sizes": sizes, "counts": counts, "joint": joint}
     elif model == "cell":
@@ -200,6 +205,11 @@ def multi_jobs():
     return [multi_job(s, **arm) for s in SEEDS for arm in MULTI_ARMS]
 
 
+def adabatch_jobs():
+    """DECISIONS D11: the multi reference with fixed commit sizes 16 and 1024 and three schedules, three seeds."""
+    return [multi_job(s, phase="adabatch", group="adabatch", commit=c) for s in SEEDS for c in ADA_ARMS]
+
+
 def price_jobs(phase):
     src = (main_jobs() + side_jobs() + wide_jobs()) if phase == "price" else conv3d_jobs()
     seen, out = set(), []
@@ -212,7 +222,7 @@ def price_jobs(phase):
 
 
 _BUILD = {"price": lambda: price_jobs("price"), "main": main_jobs, "side": side_jobs, "wide": wide_jobs,
-          "price3d": lambda: price_jobs("price3d"), "conv3d": conv3d_jobs, "improve": improve_jobs, "coarse": coarse_jobs, "multi": multi_jobs}
+          "price3d": lambda: price_jobs("price3d"), "conv3d": conv3d_jobs, "improve": improve_jobs, "coarse": coarse_jobs, "multi": multi_jobs, "adabatch": adabatch_jobs}
 
 
 def jobs(phase):
