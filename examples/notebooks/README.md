@@ -19,6 +19,7 @@ release (RTX 3090 / RTX 3080), and yours will differ a little from run to run.
 | [`06_graph_tsetlin.ipynb`](06_graph_tsetlin.ipynb) | synthetic sequences, MNIST (torchvision) | `GraphTsetlinMachine` | **Graph TM (Granmo et al., 2025)**: deep clauses that read a node and its neighbours, traced with `explain_node`; at depth 1 it learns bit for bit like a convolutional machine | 1.000 on three A's and on run lengths (depth 1: 0.73 / 0.35) | ~1 min |
 | [`07_segmentation_tsetlin.ipynb`](07_segmentation_tsetlin.ipynb) | synthetic street scenes (`make_scenes`) | `SegmentationTsetlinMachine` | Dense per-pixel labels: the row-prior floor, context from position literals and an OR-pooled pyramid, explaining one pixel, `patches_per_commit` and class-balanced feedback | ~0.95 mIoU with pyramid + position (row prior: 0.41) | ~3 min |
 | [`08_kvasir_seg_tsetlin.ipynb`](08_kvasir_seg_tsetlin.ipynb) | Kvasir-SEG (downloaded, 46 MB) | `SegmentationTsetlinMachine` | Real colonoscopy images: a location-prior floor, class-balanced feedback, early stopping, and clauses that show the model's shortcut ("pale and bright is polyp") | ~0.45 polyp Dice (location prior: 0.43) | ~6 min |
+| [`09_fuzzy_tsetlin.ipynb`](09_fuzzy_tsetlin.ipynb) | MNIST (torchvision) | `FuzzyTsetlinMachine`, `TsetlinMachine` | Fuzzy-pattern clauses: 20 clauses per class against 2 000, what a fuzzy clause contains, the tolerance `max_failed_literals`, batch size | ~0.96 with 20 clauses per class after 15 epochs (ordinary machine, 2 000 clauses per class: ~0.97) | ~1 min |
 
 ## The papers
 
@@ -67,7 +68,7 @@ it where it reproduces, and quantify the gap where it doesn't.
 **In Google Colab:** click the *Open in Colab* badge at the top of a notebook (or see the
 [notebooks page](https://vlbthambawita.github.io/torchtsetlin/examples/notebooks/) of the
 documentation). The first code cell installs torchtsetlin from PyPI when it runs in Colab; for
-notebooks 2–8 pick *Runtime → Change runtime type → T4 GPU* first.
+notebooks 2–9 pick *Runtime → Change runtime type → T4 GPU* first.
 
 **Locally:**
 

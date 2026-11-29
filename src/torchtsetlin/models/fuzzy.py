@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Sequence, Tuple
+import os
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import torch
 from torch import Tensor
@@ -71,9 +72,6 @@ class FuzzyTsetlinMachine(TsetlinMachine):
         >>> pred = model.predict(x)
     """
 
-    #: This model has its own commit; the kernels of the standard rules must never run for it.
-    cuda_graphs = False
-
     def __init__(
         self,
         n_features: Optional[int],
@@ -114,7 +112,17 @@ class FuzzyTsetlinMachine(TsetlinMachine):
         ``[0, max_failed_literals]`` (a clause matches where the value is above 0)."""
         return super().clause_outputs(literals, empty_value)
 
-    # ------------------------------------------------------------------ fast paths: declined
+    # ------------------------------------------------------------------ update paths
+    #: Largest ``C * 2F`` for which CUDA updates take the dense, graph-capturable commit. Above
+    #: it a dense pass per update costs more than the row-sparse commit saves in launches.
+    dense_commit_max_elements: int = 1 << 25
+
+    def _dense_commit(self) -> bool:
+        """Whether updates use :func:`F.commit_fuzzy_dense` (CUDA, model small enough)."""
+        return (self.ta_state.device.type == "cuda"
+                and self.ta_state.numel() <= self.dense_commit_max_elements)
+
+    # The kernels of the standard rules must never commit for this model.
     def _events_eligible(self, n_examples: int) -> bool:
         return False
 
@@ -122,7 +130,15 @@ class FuzzyTsetlinMachine(TsetlinMachine):
         return False
 
     def _graphs_ok(self, seq: bool, xb: Tensor, fuse: bool) -> bool:
-        return False
+        """CUDA graphs for the dense commit: a whole batched update, or sequential mode in
+        blocks of ``_GRAPH_STEPS`` examples. Needs no Triton (the update is plain tensor code)."""
+        if not (self.cuda_graphs and os.environ.get("TORCHTSETLIN_CUDA_GRAPHS", "1") != "0"):
+            return False
+        if (not self._dense_commit() or self.drop_clause_p > 0.0 or self.drop_literal_p > 0.0
+                or torch.compiler.is_compiling() or torch.cuda.is_current_stream_capturing()):
+            return False
+        B = xb.shape[0]
+        return B > 1 if seq else B <= self._chunk_size(xb)
 
     # ------------------------------------------------------------------ feedback policy
     def _uniform(self, *shape: int) -> Tensor:
@@ -169,25 +185,45 @@ class FuzzyTsetlinMachine(TsetlinMachine):
         acc.rows |= ((type_i | type_ii) & match).any(dim=0)
         acc.n_ib += (type_i & ~match).sum(dim=0)
         neg_lit = 1.0 - literals
-        sel_fire_t = sel_fire_i.transpose(0, 1)                 # (C, B)
-        acc.n_true.addmm_(sel_fire_t, literals)
-        acc.n_false.addmm_(sel_fire_t, neg_lit)
-        acc.n2.addmm_(sel_fire_ii.transpose(0, 1), neg_lit)
+        idx = None
+        if not self._dense_commit():                            # count only in the rows with events
+            idx = ((sel_fire_i + sel_fire_ii).sum(dim=0) > 0).nonzero().squeeze(1)
+            if idx.numel() * 4 > sel_fire_i.shape[1]:
+                idx = None
+        if idx is None:
+            sel_fire_t = sel_fire_i.transpose(0, 1)             # (C, B)
+            acc.n_true.addmm_(sel_fire_t, literals)
+            acc.n_false.addmm_(sel_fire_t, neg_lit)
+            acc.n2.addmm_(sel_fire_ii.transpose(0, 1), neg_lit)
+        elif idx.numel():
+            sel_i = sel_fire_i[:, idx].transpose(0, 1)          # (R, B)
+            acc.n_true.index_add_(0, idx, sel_i @ literals)
+            acc.n_false.index_add_(0, idx, sel_i @ neg_lit)
+            acc.n2.index_add_(0, idx, sel_fire_ii[:, idx].transpose(0, 1) @ neg_lit)
         return votes
 
     def _commit(self, acc: FeedbackAccumulator, forget_uniform: Optional[Tensor] = None) -> None:
         self.__dict__["_bits_fresh"] = False
-        rows = F.apply_fuzzy_feedback(
-            self.ta_state, acc.n_true, acc.n_false, acc.n_ib, acc.n2, self.include,
-            n_states=self.n_states, s=self.s, max_included_literals=self.max_included_literals,
-            include_count=self.include_count, literal_active=self._literal_active,
-            forget_uniform=forget_uniform, rows=acc.rows,
-        )
-        idx = rows.nonzero().squeeze(1)
-        self._refresh_include_at(idx, idx.new_zeros(0))
-        acc.rows |= rows                                        # reset() clears exactly these rows
-        acc.sparse = True
-        acc.reset()
+        if forget_uniform is None and self._dense_commit():
+            F.commit_fuzzy_dense(
+                self.ta_state, self.include, self.include_count, acc.n_true, acc.n_false, acc.n_ib,
+                acc.n2, n_states=self.n_states, s=self.s,
+                max_included_literals=self.max_included_literals,
+                literal_active=self._literal_active, single=acc.n_examples == 1,
+            )
+            acc.reset(counts_clear=True)
+        else:
+            slab, pos = F.apply_fuzzy_feedback(
+                self.ta_state, acc.n_true, acc.n_false, acc.n_ib, acc.n2, self.include,
+                n_states=self.n_states, s=self.s, max_included_literals=self.max_included_literals,
+                include_count=self.include_count, literal_active=self._literal_active,
+                forget_uniform=forget_uniform, rows=acc.rows,
+            )
+            self._refresh_include_at(slab, pos)
+            acc.rows.zero_()
+            acc.rows[slab] = True                               # reset() clears exactly these rows
+            acc.sparse = True
+            acc.reset()
         self.__dict__["_acc_dirty"] = False
 
     # ------------------------------------------------------------------ interpretation
@@ -197,6 +233,58 @@ class FuzzyTsetlinMachine(TsetlinMachine):
         info = super().clause_info(clause, feature_names)
         info["max_failed_literals"] = self.max_failed_literals
         return info
+
+    def rules(
+        self,
+        feature_names: Optional[Sequence[str]] = None,
+        class_names: Optional[Sequence[str]] = None,
+        skip_empty: bool = True,
+        polarity: Optional[int] = None,
+        class_index: Optional[int] = None,
+    ) -> List[str]:
+        """Human readable rules for all (non-empty) clauses. With ``max_failed_literals > 1`` a
+        clause is not a strict conjunction, and the rule says so: ``IF fewer than 3 of
+        (x1, NOT x4, x7) fail THEN 2`` (the clause votes 3 minus the number that fail)."""
+        if self.max_failed_literals == 1:
+            return super().rules(feature_names, class_names, skip_empty, polarity, class_index)
+        names = list(class_names or self.class_names or [str(k) for k in range(self.n_classes)])
+        out = []
+        for j in range(self.n_clauses_total):
+            if skip_empty and int(self.include_count[j]) == 0:
+                continue
+            pol, k = int(self.clause_polarity[j]), int(self.clause_class[j])
+            if (polarity is not None and pol != polarity) or (class_index is not None and k != class_index):
+                continue
+            expr = self.clause_expression(j, feature_names, joiner=", ")
+            verdict = f"THEN {names[k]}" if pol > 0 else f"THEN NOT {names[k]}"
+            out.append(f"IF fewer than {self.max_failed_literals} of ({expr}) fail {verdict}")
+        return out
+
+    @torch.no_grad()
+    def explain_clause(self, x, clause: int, feature_names: Optional[Sequence[str]] = None) -> Dict:
+        """What one clause does for one input: which of its literals hold, which fail, and its vote.
+
+        Args:
+            x (Tensor | ndarray): one example, ``(F,)`` or ``(1, F)``.
+            clause: clause index in ``[0, n_clauses_total)``.
+            feature_names: names used for the literals.
+
+        Returns:
+            A dict with ``clause``, ``class``, ``polarity``, ``satisfied`` and ``failed`` (names
+            of the included literals that are True / False for ``x``), ``output``
+            (``max(0, max_failed_literals - len(failed))``; 0 for an empty clause, as in
+            prediction) and ``vote`` (``polarity * output``).
+        """
+        xb = self._prepare(x).reshape(1, -1)
+        lit = F.to_literals(xb)[0] > 0
+        names = self.literal_names(feature_names)
+        idx = torch.nonzero(self.included_mask()[clause], as_tuple=False).flatten().tolist()
+        satisfied = [names[i] for i in idx if bool(lit[i])]
+        failed = [names[i] for i in idx if not bool(lit[i])]
+        output = max(0, self.max_failed_literals - len(failed)) if idx else 0
+        pol = int(self.clause_polarity[clause])
+        return {"clause": int(clause), "class": int(self.clause_class[clause]), "polarity": pol,
+                "satisfied": satisfied, "failed": failed, "output": output, "vote": pol * output}
 
     def extra_repr(self) -> str:
         return (f"max_failed_literals={self.max_failed_literals}, "

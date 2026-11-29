@@ -61,3 +61,21 @@ in 80 s for the 2000 per-class clauses of the default run (10 epochs each, same 
 Position literals earn their keep on MNIST — 97.2 % with them against 95.9 % without, after
 three epochs of the default configuration. That is the opposite of a task where the pattern
 can appear anywhere; `examples/shapes_conv.py` shows that side.
+
+## Fuzzy clauses: 20 clauses per class
+
+`examples/mnist_fuzzy.py` trains a [`FuzzyTsetlinMachine`](../concepts/fuzzy-clauses.md) on the
+flat pixels. Its clauses vote `max(0, max_failed_literals - failed)`, so 20 clauses per class are
+enough where the flat machine above uses hundreds:
+
+```python
+model = tt.FuzzyTsetlinMachine(784, 10, n_clauses=20, T=16, s=800,
+                               max_failed_literals=75, max_included_literals=150)
+trainer = tt.Trainer(model, device="cuda", batch_size=50)
+trainer.fit((x_train, y_train), epochs=20, val_data=(x_test, y_test))
+```
+
+```bash
+python examples/mnist_fuzzy.py                           # 20 clauses per class
+python examples/mnist_fuzzy.py --clauses 200 --T 28 --s 200 --max-failed 8 --max-included 16
+```

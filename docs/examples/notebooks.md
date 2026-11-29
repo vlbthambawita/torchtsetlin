@@ -15,10 +15,11 @@ PyPI. The datasets download on first use.
 | [Graph Tsetlin machine](notebooks/06_graph_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/06_graph_tsetlin.ipynb) | synthetic sequences, MNIST | `GraphTsetlinMachine` | Granmo et al. (2025): deep clauses over graphs, reading them back, and depth 1 = convolution | ~1 min |
 | [Semantic segmentation](notebooks/07_segmentation_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/07_segmentation_tsetlin.ipynb) | synthetic street scenes | `SegmentationTsetlinMachine` | Per-pixel labels: the row-prior floor, context from position literals and a pyramid, explaining a pixel, `patches_per_commit` | ~3 min |
 | [Polyp segmentation (Kvasir-SEG)](notebooks/08_kvasir_seg_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/08_kvasir_seg_tsetlin.ipynb) | Kvasir-SEG (downloaded) | `SegmentationTsetlinMachine` | Real colonoscopy images: a location-prior floor, class-balanced feedback, early stopping, and clauses that expose the model's shortcut | ~6 min |
+| [Fuzzy clauses on MNIST](notebooks/09_fuzzy_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/09_fuzzy_tsetlin.ipynb) | MNIST (torchvision) | `FuzzyTsetlinMachine`, `TsetlinMachine` | Fuzzy-pattern clauses: 20 clauses per class against 2 000, what a fuzzy clause contains, the tolerance `max_failed_literals`, batch size | ~1 min |
 
 ## Running in Colab
 
-* For notebooks 2–8 choose *Runtime → Change runtime type → T4 GPU* before running. A T4 is
+* For notebooks 2–9 choose *Runtime → Change runtime type → T4 GPU* before running. A T4 is
   slower than the RTX 3090 and 3080 the runtimes above were measured on, so expect them to take longer.
   Notebook 1 runs on the CPU.
 * The Colab links open the notebooks from the `main` branch on GitHub.
@@ -33,6 +34,6 @@ jupyter lab examples/notebooks
 ```
 
 MNIST, CIFAR-10 and Kvasir-SEG download to `data/` at the repository root on first run. Every notebook also
-runs on the CPU, but notebooks 2–8 are written for a GPU and are much slower without one.
+runs on the CPU, but notebooks 2–9 are written for a GPU and are much slower without one.
 The source files are in
 [`examples/notebooks/`](https://github.com/vlbthambawita/torchtsetlin/tree/main/examples/notebooks).

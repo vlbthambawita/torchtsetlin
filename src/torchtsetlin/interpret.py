@@ -59,7 +59,7 @@ def clause_activity(model: TsetlinMachineBase, x, y: Optional[Tensor] = None, n_
     Returns ``(C,)`` firing frequencies, or ``(K, C)`` per-class frequencies when labels
     ``y`` are given (row ``k`` = fraction of class-``k`` examples matched by each clause).
     """
-    out = model.evaluate_clauses(x).to(torch.float32)  # (B, C)
+    out = (model.evaluate_clauses(x) > 0).to(torch.float32)  # (B, C); > 0: fuzzy outputs match too
     if y is None:
         return out.mean(dim=0)
     y = torch.as_tensor(y, device=out.device).long().view(-1)
@@ -78,7 +78,7 @@ def clause_precision(model: TsetlinMachine, x, y) -> Dict[str, Tensor]:
     y = torch.as_tensor(y, device=out.device).long().view(-1)
     own = (y.unsqueeze(1) == model.clause_class.unsqueeze(0))  # (B, C)
     target = torch.where(model.clause_polarity.unsqueeze(0) > 0, own, ~own)
-    fires = out.to(torch.float32)
+    fires = (out > 0).to(torch.float32)
     support = fires.sum(dim=0)
     precision = (fires * target.to(torch.float32)).sum(dim=0) / support.clamp_min(1)
     return {"support": support / out.shape[0], "precision": precision}
@@ -193,8 +193,9 @@ def explain(model: TsetlinMachineBase, x, feature_names: Optional[Sequence[str]]
     pred = int(votes.argmax())
     k = pred if output is None else int(output)
     fires = model.evaluate_clauses(xb)[0]  # (C,)
-    W = _clause_weight_matrix(model)[:, k]
-    idx = torch.nonzero(fires & (W != 0), as_tuple=False).flatten().tolist()
+    # a fuzzy clause (FuzzyTsetlinMachine) votes its weight times its output, not just its weight
+    W = _clause_weight_matrix(model)[:, k] * fires.to(torch.float32)
+    idx = torch.nonzero(W != 0, as_tuple=False).flatten().tolist()
     idx.sort(key=lambda j: -abs(float(W[j])))
     matched = [MatchedClause(j, k, float(W[j]), model.clause_expression(j, feature_names)) for j in idx[:max_clauses]]
     return Explanation(pred, votes.tolist(), matched)

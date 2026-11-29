@@ -237,8 +237,150 @@ def test_arguments_are_checked():
     assert "max_failed_literals=3" in repr(model) and model.clause_info(0)["max_failed_literals"] == 3
 
 
-def test_the_standard_fast_paths_are_declined():
+def test_the_standard_kernels_never_commit_for_this_model():
     model = _model("cuda" if torch.cuda.is_available() else "cpu")
-    x = torch.zeros(4, FEATURES, dtype=torch.bool, device=model.device)
     assert not model._events_eligible(4) and not model._fuse_single_examples(4)
-    assert not model._graphs_ok(False, x, False) and not model._graphs_ok(True, x, True)
+
+
+def test_sparse_forgetting_has_the_right_rate():
+    """Clauses with Type Ib events only are forgotten by a sparse draw: rate n / s per literal."""
+    N, C, L2, s = 100, 400, 50, 16.0
+    state = torch.full((C, L2), N + 20, dtype=torch.uint8)
+    zero = torch.zeros(C, L2)
+    n_ib = torch.zeros(C)
+    n_ib[::2] = 3                                        # every other clause: three events
+    active = torch.ones(L2)
+    active[:5] = 0
+    slab, pos = F.apply_fuzzy_feedback(state, zero, zero.clone(), n_ib, zero.clone(), torch.ones(C, L2),
+                                       n_states=N, s=s, literal_active=active)
+    assert slab.numel() == 0 and pos.numel() > 0
+    dec = (N + 20) - state.float()
+    assert float(dec[1::2].abs().max()) == 0 and float(dec[:, :5].abs().max()) == 0
+    assert abs(float(dec[::2, 5:].mean()) - 3 / s) < 0.01                       # 9 000 literals
+    flat = torch.zeros(C * L2, dtype=torch.bool)
+    flat[pos] = True
+    assert torch.equal(flat.view(C, L2), dec > 0)
+
+
+needs_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+
+
+@needs_cuda
+@pytest.mark.parametrize("single", [False, True])
+def test_dense_commit_equals_the_row_commit(single):
+    """Without Type Ib events both commits are deterministic and must agree."""
+    dev, N, C, L2 = torch.device("cuda"), 16, 30, 24
+    g = torch.Generator().manual_seed(3)
+    state = torch.randint(N - 3, N + 3, (C, L2), generator=g, dtype=torch.uint8).to(dev)
+    include = (state >= N).float()
+    count = include.sum(1).long()
+    hi = 2 if single else 6
+    lit = (torch.rand(C, L2, generator=g) < 0.5).float().to(dev)
+    events = torch.randint(0, hi, (C, 1), generator=g).float().to(dev)
+    n_true, n_false = events * lit, events * (1 - lit)
+    n2 = torch.randint(0, hi, (C, 1), generator=g).float().to(dev) * (1 - lit)
+    active = (torch.rand(L2, generator=g) < 0.8).float().to(dev)
+    kw = dict(n_states=N, s=50.0, max_included_literals=12, literal_active=active)
+    a, b = state.clone(), state.clone()
+    F.apply_fuzzy_feedback(a, n_true.clone(), n_false.clone(), torch.zeros(C, device=dev), n2.clone(), include,
+                           include_count=count, **kw)
+    inc_b, count_b = include.half(), count.clone()
+    F.commit_fuzzy_dense(b, inc_b, count_b, n_true, n_false, torch.zeros(C, device=dev), n2, single=single, **kw)
+    assert torch.equal(a, b)
+    assert torch.equal(inc_b.bool(), b >= N) and torch.equal(count_b, (b >= N).sum(1))
+    assert not n_true.any() and not n_false.any() and not n2.any()        # zeroed for the next update
+
+
+@needs_cuda
+@pytest.mark.parametrize("single", [False, True])
+def test_dense_forgetting_has_the_right_rate(single):
+    dev, N, C, L2, s = torch.device("cuda"), 100, 400, 50, 16.0
+    state = torch.full((C, L2), N + 20, dtype=torch.uint8, device=dev)
+    zero = lambda: torch.zeros(C, L2, device=dev)  # noqa: E731
+    n = 1 if single else 3
+    n_ib = torch.zeros(C, device=dev)
+    n_ib[::2] = n
+    F.commit_fuzzy_dense(state, torch.ones(C, L2, device=dev).half(), torch.full((C,), L2, device=dev),
+                         zero(), zero(), n_ib, zero(), n_states=N, s=s, single=single)
+    dec = (N + 20) - state.float()
+    assert float(dec[1::2].abs().max()) == 0
+    assert abs(float(dec[::2].mean()) - n / s) < 0.01
+
+
+@needs_cuda
+@pytest.mark.parametrize("sequential", [False, True])
+def test_cuda_updates_never_synchronise_with_the_host(sequential):
+    model = _model("cuda")
+    x = torch.rand(64, FEATURES, device="cuda") < 0.5
+    y = torch.randint(0, CLASSES, (64,), device="cuda")
+    model.update(x, y, sequential=sequential)            # first use allocates
+    _, clean = model._watched_block(x, y, sequential, False)
+    assert clean
+
+
+@needs_cuda
+@pytest.mark.parametrize("sequential", [False, True])
+def test_updates_are_replayed_as_cuda_graphs_with_fresh_randomness(sequential):
+    model = _model("cuda")
+    model._GRAPH_STEPS = 16
+    x = torch.rand(32, FEATURES, device="cuda") < 0.5
+    y = torch.randint(0, CLASSES, (32,), device="cuda")
+    for _ in range(4):
+        model.update(x, y, sequential=sequential)
+    assert any(not isinstance(v, str) for v in model._graphs.values()), "no update was captured"
+    states = []
+    for _ in range(3):                                   # replays of the same batch
+        before = model.ta_state.clone()
+        model.update(x, y, sequential=sequential)
+        states.append((model.ta_state.long() - before.long()).clone())
+        inc = model.ta_state >= model.n_states
+        assert torch.equal(model.include.bool(), inc) and torch.equal(model.include_count, inc.sum(1))
+        assert not model.__dict__.get("_bits_fresh", False)
+    assert not (torch.equal(states[0], states[1]) and torch.equal(states[1], states[2]))
+    model.eval()                                         # prediction sees the replayed updates
+    ref = F.fuzzy_clause_outputs(F.to_literals(x), (model.ta_state >= model.n_states).float(), LF,
+                                 model.include_count, False)
+    assert torch.equal(model.evaluate_clauses(x).float(), ref)
+
+
+@needs_cuda
+def test_big_models_and_dropout_take_the_row_commit_on_cuda():
+    model = _model("cuda")
+    x = torch.zeros(4, FEATURES, dtype=torch.bool, device="cuda")
+    assert model._dense_commit() and model._graphs_ok(False, x, False) and model._graphs_ok(True, x, False)
+    model.dense_commit_max_elements = 10
+    assert not model._dense_commit() and not model._graphs_ok(False, x, False)
+    y = torch.zeros(4, dtype=torch.long, device="cuda")
+    model.update(~x, y)
+    inc = model.ta_state >= model.n_states
+    assert torch.equal(model.include.bool(), inc) and (model.ta_state != model.n_states - 1).any()
+    assert not _model("cuda", drop_clause_p=0.2)._graphs_ok(False, x, False)
+
+
+def test_rules_and_clause_explanations_agree_with_the_votes(device):
+    from torchtsetlin import interpret
+
+    model = _model(device)
+    x, y = torch.rand(300, FEATURES, device=device) < 0.5, torch.randint(0, CLASSES, (300,), device=device)
+    for i in range(0, 300, 30):
+        model.update(x[i:i + 30], y[i:i + 30])
+    model.eval()
+    one = x[7]
+    parts = [model.explain_clause(one, j) for j in range(model.n_clauses_total)]
+    votes = torch.zeros(CLASSES)
+    for p in parts:
+        votes[p["class"]] += p["vote"]
+        assert p["output"] == (max(0, LF - len(p["failed"])) if p["satisfied"] or p["failed"] else 0)
+    assert torch.equal(votes, model(one.view(1, -1))[0].cpu())
+    assert [p["output"] for p in parts] == model.evaluate_clauses(one.view(1, -1))[0].tolist()
+    rules = model.rules()
+    assert len(rules) == int((model.include_count > 0).sum()) and all(f"fewer than {LF} of (" in r for r in rules)
+    assert "fewer than" not in "".join(_model(device, max_failed_literals=1).rules(skip_empty=False))
+    # the generic tools take fuzzy outputs: explanation weights add up to the votes of the class
+    ex = interpret.explain(model, one, max_clauses=10 ** 6)
+    assert abs(sum(m.weight for m in ex.matched) - float(model(one.view(1, -1))[0, ex.prediction])) < 1e-6
+    act = interpret.clause_activity(model, x)
+    assert float(act.max()) <= 1.0 and torch.allclose(act, (model.evaluate_clauses(x) > 0).float().mean(0))
+    prec = interpret.clause_precision(model, x, y)
+    assert float(prec["precision"].max()) <= 1.0 and float(prec["support"].max()) <= 1.0
+    assert interpret.local_feature_importance(model, x[:4]).shape == (4, 2 * FEATURES)

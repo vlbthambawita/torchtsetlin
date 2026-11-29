@@ -12,6 +12,7 @@ prints what the model *learned*, not just its score. The worked notebooks live i
 | [`tabular_breast_cancer.py`](tabular_breast_cancer.py) | `TsetlinMachine` | scikit-learn breast cancer | thermometer encoding of continuous columns, rules in the original units |
 | [`regression_sine.py`](regression_sine.py) | `RegressionTsetlinMachine` | synthetic 1-D | a TM that emits a number |
 | [`mnist_flat.py`](mnist_flat.py) | `TsetlinMachine` | MNIST (torchvision) | 784 pixels as flat features, checkpoints and a classification report |
+| [`mnist_fuzzy.py`](mnist_fuzzy.py) | `FuzzyTsetlinMachine` | MNIST (torchvision) | Fuzzy-pattern clauses: 20 clauses per class, and one clause explained on a test image |
 
 ## Convolutional models
 

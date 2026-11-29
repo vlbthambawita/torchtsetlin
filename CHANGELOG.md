@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.1 (2026-11-29)
+
+`FuzzyTsetlinMachine` gets its fast paths, its interpretation tools and its documentation
+(issue #29). The learning rules are those of 0.8.0; the other models are unchanged.
+
+- **CUDA: updates replay as CUDA graphs.** The model's commit on CUDA is now one dense pass
+  without host synchronisation (`functional.commit_fuzzy_dense`), so batched updates and
+  sequential blocks are captured and replayed like those of the other models, without Triton.
+  MNIST with 20 clauses per class on an RTX 3090: 2.0 s → 0.3 s per epoch at batch 50, and
+  68 s → 8 s per epoch in sequential mode. With 200 clauses per class: 2.4 s → 1.0 s and
+  72 s → 46 s. Models above `dense_commit_max_elements` automata, and models with dropout,
+  update only the clauses that received feedback.
+- **CPU: sparse forgetting.** Clauses whose only feedback is forgetting are updated by an exact
+  sparse draw, and counts are written only for the clauses with events (sequential mode on 16
+  threads: about 300 → 1 000 examples per second at 20 clauses per class).
+- **Reading a fuzzy model.** `rules()` prints the tolerance (`IF fewer than 8 of (...) fail THEN
+  3`), `explain_clause(x, clause)` lists the literals of one clause that hold and that fail for
+  one input and its vote, and `interpret.explain`, `clause_activity` and `clause_precision`
+  accept fuzzy clause outputs (an output above 0 counts as a match; an explanation weights a
+  clause by its output). Their results for the other models are unchanged.
+- **Docs.** A concept page (*Fuzzy clauses*), `examples/mnist_fuzzy.py`, and the notebook
+  *Fuzzy clauses on MNIST* (20 clauses per class next to the ordinary machine with 2 000).
+
 ## 0.8.0 (2026-11-29)
 
 **New model `FuzzyTsetlinMachine`** (issues #26 and #29): the Fuzzy-Pattern Tsetlin machine of

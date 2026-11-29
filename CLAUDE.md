@@ -223,9 +223,17 @@ do not reuse them after the call.
   commit.** Its `_evaluate` returns integer-valued floats `max(0, LF - failed)`, not booleans
   ("matches" is `out > 0`), so it overrides `_accumulate_literals`, and `_commit` calls
   `F.apply_fuzzy_feedback` (deterministic Type I on matching clauses, excluded False literals
-  only; `max_included_literals` is a gate, never Type Ib). It declines events mode, fused
-  single examples and CUDA graphs (`_events_eligible`, `_fuse_single_examples`, `_graphs_ok`
-  return `False`): a standard kernel must never commit for it. `tests/test_fuzzy.py` pins single
+  only; `max_included_literals` is a gate, never Type Ib). It declines events mode and fused
+  single examples (`_events_eligible`, `_fuse_single_examples` return `False`): a standard
+  kernel must never commit for it. Two commits since 0.8.1: on CUDA, models up to
+  `dense_commit_max_elements` automata take `F.commit_fuzzy_dense`, a fixed sequence of
+  in-place tensor ops with no host sync, so `_graphs_ok` (overridden, no Triton needed) lets
+  the base machinery capture batched updates and sequential blocks as CUDA graphs; everything
+  else takes the row commit (slab for clauses with Type Ia/II events, `sample_forget_events`
+  for clauses that only forget, `_refresh_include_at`). Keep the dense commit sync-free and
+  in place (`tests/test_fuzzy.py::test_cuda_updates_never_synchronise_with_the_host`).
+  `interpret.explain` / `clause_activity` / `clause_precision` treat clause outputs as
+  "`> 0` matches" because of this model. `tests/test_fuzzy.py` pins single
   examples bit for bit against a per-example port of Tsetlin.jl (`tests/fuzzy_reference.py`)
   through two seams, `model._uniform` and `_commit(acc, forget_uniform=)`; the test uses
   powers of two for `T` and `s` so float32 and float64 agree on every draw.

@@ -35,6 +35,7 @@ __all__ = [
     "feedback_probabilities",
     "sample_negative_classes",
     "apply_fuzzy_feedback",
+    "commit_fuzzy_dense",
     "sample_forget_events",
     "apply_feedback_rows",
     "commit_single_example",
@@ -608,7 +609,7 @@ def apply_fuzzy_feedback(
     generator: Optional[torch.Generator] = None,
     forget_uniform: Optional[Tensor] = None,
     rows: Optional[Tensor] = None,
-) -> Tensor:
+) -> Tuple[Tensor, Tensor]:
     """Automata transitions of the Fuzzy-Pattern Tsetlin machine (in place).
 
     The counts are those of :func:`type_i_counts` / :func:`type_ii_counts`, with "the clause
@@ -625,7 +626,9 @@ def apply_fuzzy_feedback(
       feedback does not turn into forgetting.
 
     "Included" and "excluded" refer to ``include``, the mask before this call, for every
-    event of the batch. Only the clauses with at least one event are read and written.
+    event of the batch. Only the clauses with at least one event are read and written; a clause
+    whose only events are Type Ib is forgotten by an exact sparse draw
+    (:func:`sample_forget_events`).
 
     Args:
         state: ``(C, 2F)`` integer TA states, modified in place.
@@ -648,38 +651,107 @@ def apply_fuzzy_feedback(
             saves a pass over the counts.
 
     Returns:
-        ``(C,)`` bool mask of the clauses that were updated.
+        ``(slab_rows, other_pos)``: the clause indices updated as a dense slab and the flat
+        positions ``c * 2F + l`` changed elsewhere (sparse Type Ib forgetting), so that cached
+        include masks can be refreshed incrementally.
     """
     N = int(n_states)
+    C, L = state.shape
+    p_forget = 1.0 / float(s)
     if rows is None:
         rows = (n_true[:, 0] + n_false[:, 0] > 0) | (n2.sum(dim=1) > 0)
-    rows = rows | (n_ib > 0)
-    idx = rows.nonzero().squeeze(1)
-    if idx.numel() == 0:
-        return rows
-    excluded = (include[idx] == 0).to(n_true.dtype)
-    plus = n_true[idx]
+    # Clauses with Type Ib events only are forgotten sparsely (the work follows the number of
+    # forget events, not the number of literals); the others are updated as a dense slab.
+    sparse_ib = forget_uniform is None and 0.0 < p_forget <= 0.5
+    slab = rows if sparse_ib else rows | (n_ib > 0)
+    idx = slab.nonzero().squeeze(1)
+    if idx.numel():
+        excluded = (include[idx] == 0).to(n_true.dtype)
+        plus = n_true[idx]
+        if max_included_literals is not None:
+            if include_count is None:
+                include_count = count_included(state, N)
+            plus = plus * (include_count[idx] < int(max_included_literals)).to(plus.dtype).unsqueeze(1)
+        delta = plus - n_false[idx] * excluded + n2[idx] * excluded
+        nib = n_ib[idx]
+        if bool((nib > 0).any()):
+            if forget_uniform is not None:
+                if float(nib.max()) > 1:
+                    raise ValueError("forget_uniform needs at most one Type Ib event per clause")
+                delta -= (forget_uniform[idx] < p_forget).to(delta.dtype) * nib.unsqueeze(1)
+            else:
+                ib = (nib > 0).nonzero().squeeze(1)
+                counts = nib[ib].unsqueeze(1).expand(-1, L).contiguous()
+                delta[ib] -= _binomial(counts, p_forget, generator)
+        if literal_active is not None:
+            delta.mul_(literal_active.to(delta.dtype).unsqueeze(0))
+        # formed in a wide buffer and clamped before the cast: uint8 states never wrap
+        new = delta.add_(state[idx]).clamp_(0, 2 * N - 1)
+        state[idx] = new.to(state.dtype)
+    pos = idx.new_zeros(0)
+    if sparse_ib:
+        pos, cnt = sample_forget_events(n_ib * (~slab).to(n_ib.dtype), L, p_forget, generator)
+        if literal_active is not None and pos.numel():
+            alive = literal_active.reshape(-1)[pos % L] > 0
+            pos, cnt = pos[alive], cnt[alive]
+        if pos.numel():
+            flat = state.view(-1)
+            vals = flat[pos].to(torch.int32).sub_(cnt.to(torch.int32)).clamp_(min=0)
+            flat[pos] = vals.to(state.dtype)
+    return idx, pos
+
+
+def commit_fuzzy_dense(
+    state: Tensor,
+    include: Tensor,
+    include_count: Tensor,
+    n_true: Tensor,
+    n_false: Tensor,
+    n_ib: Tensor,
+    n2: Tensor,
+    *,
+    n_states: int,
+    s: float,
+    max_included_literals: Optional[int] = None,
+    literal_active: Optional[Tensor] = None,
+    single: bool = False,
+) -> None:
+    """:func:`apply_fuzzy_feedback` as one dense pass without host synchronisation.
+
+    Every clause is updated, whether it has events or not, with a fixed sequence of kernels:
+    nothing depends on the data, so the call can be captured in a CUDA graph. ``state``,
+    ``include`` and ``include_count`` are updated in place and the three ``(C, 2F)`` count
+    tensors are zeroed for the next update.
+
+    Args:
+        single: the counts come from one example (every count is 0 or 1); the ``1/s``
+            forgetting is then drawn as a Bernoulli mask instead of a binomial.
+
+    The other arguments are those of :func:`apply_fuzzy_feedback`.
+    """
+    N = int(n_states)
+    p_forget = 1.0 / float(s)
+    cd = n_true.dtype
+    excluded = (include == 0).to(cd)
     if max_included_literals is not None:
-        if include_count is None:
-            include_count = count_included(state, N)
-        plus = plus * (include_count[idx] < int(max_included_literals)).to(plus.dtype).unsqueeze(1)
-    delta = plus - n_false[idx] * excluded + n2[idx] * excluded
-    nib = n_ib[idx]
-    if bool((nib > 0).any()):
-        if forget_uniform is not None:
-            if float(nib.max()) > 1:
-                raise ValueError("forget_uniform needs at most one Type Ib event per clause")
-            delta -= (forget_uniform[idx] < 1.0 / float(s)).to(delta.dtype) * nib.unsqueeze(1)
-        else:
-            ib = (nib > 0).nonzero().squeeze(1)
-            counts = nib[ib].unsqueeze(1).expand(-1, state.shape[1]).contiguous()
-            delta[ib] -= _binomial(counts, 1.0 / float(s), generator)
+        n_true.mul_((include_count < int(max_included_literals)).to(cd).unsqueeze(1))
+    n_false.sub_(n2).mul_(excluded)                       # (Type I minus Type II) on excluded False literals
+    delta = n_true.sub_(n_false)
+    if single:
+        dec = (torch.rand(state.shape, device=state.device) < p_forget).to(cd)
+        delta.sub_(dec.mul_(n_ib.unsqueeze(1)))
+    else:
+        prob = torch.full((1, 1), p_forget, dtype=cd, device=state.device)
+        delta.sub_(torch.binomial(n_ib.unsqueeze(1).expand(state.shape).contiguous(), prob.expand(state.shape)))
     if literal_active is not None:
-        delta.mul_(literal_active.to(delta.dtype).unsqueeze(0))
-    # formed in a wide buffer and clamped before the cast: uint8 states never wrap
-    new = delta.add_(state[idx]).clamp_(0, 2 * N - 1)
-    state[idx] = new.to(state.dtype)
-    return rows
+        delta.mul_(literal_active.to(cd).unsqueeze(0))
+    new = delta.add_(state).clamp_(0, 2 * N - 1)
+    state.copy_(new)
+    include.copy_(new >= N)
+    count_included(state, N, out=include_count)
+    n_true.zero_()
+    n_false.zero_()
+    n2.zero_()
 
 
 def apply_feedback_blocks(
