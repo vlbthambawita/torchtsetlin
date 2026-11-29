@@ -31,6 +31,8 @@ class Adapter(_Base):
         self.regression = self.cfg["task"] == "regression"
         if cls == "TsetlinMachine":
             m = tt.TsetlinMachine(n_features, n_classes, **kw)
+        elif cls == "FuzzyTsetlinMachine":
+            m = tt.FuzzyTsetlinMachine(n_features, n_classes, **kw)
         elif cls == "CoalescedTsetlinMachine":
             m = tt.CoalescedTsetlinMachine(n_features, n_classes, **kw)
         elif cls == "ConvTsetlinMachine":

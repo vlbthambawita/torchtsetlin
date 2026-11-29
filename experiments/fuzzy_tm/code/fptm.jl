@@ -5,6 +5,7 @@
 #   dir       folder with x_train.bin, y_train.bin, x_test.bin, y_test.bin (UInt64 words, Int32 labels)
 #   out       JSON file to write; the predictions of the last epoch go to dir/pred.bin (Int32)
 #   n_train n_test features, clauses T S L LF states limit, epochs seed shuffle index reps
+#   preds     optional: file that receives the predictions of every epoch (epochs x n_test Int32)
 
 const A = Dict(String(split(a, "=", limit=2)[1]) => String(split(a, "=", limit=2)[2]) for a in ARGS)
 geti(k) = parse(Int, A[k])
@@ -54,11 +55,14 @@ function main()
     tm = mk()
     train_s, test_s, acc = Float64[], Float64[], Float64[]
     pred = Vector{Int32}(undef, nte)
+    preds_io = haskey(A, "preds") ? open(A["preds"], "w") : nothing
     for e in 1:epochs
         push!(train_s, @elapsed train!(tm, Xtr, ytr, shuffle=shuffle, index=index))
         push!(test_s, @elapsed (pred = predict(tm, Xte, index=index)))
         push!(acc, accuracy(pred, yte))
+        preds_io === nothing || write(preds_io, Vector{Int32}(pred))
     end
+    preds_io === nothing || close(preds_io)
     tmc = Tsetlin.compile(tm)
     plain_s = [@elapsed(predict(tm, Xte, index=index)) for _ in 1:reps]
     compiled_s = [@elapsed(predict(tmc, Xte, index=index)) for _ in 1:reps]

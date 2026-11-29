@@ -335,6 +335,7 @@ Per epoch: pyTM/Par `fit(epochs=1, incremental=True)` (equivalent to `epochs=30`
 | R4 | tmu | `TMClassifier(type_iii_feedback=False, number_of_clauses=2000, T=5000, s=10.0, max_included_literals=32, platform="CPU"` and `"CUDA", weighted_clauses=True, seed=42)`, 60 epochs (`.cache/venv-tmu/.../examples/classification/MNISTDemo.py:25-74`) |
 | R5 | GT | B6 rows at C ∈ {1000, 5000}, `n_jobs` ∈ {1, 4}, the script's exact Trainer arguments |
 | R6 | tt-seq | the B1 row (published 99.3 ± 0.3) |
+| R7 | Tsetlin.jl, tt | Tsetlin.jl: `TMClassifier(x, y, 20, 16, 800, 150, 75, states_num=256, include_limit=128)`, 1000 × one-epoch `train!(tm, X, Y, shuffle=true)` + `predict` (`examples/MNIST/mnist.jl` at commit `0ad6747`), 1 and 16 threads, on the B4 MNIST bits (the example Booleanizes MNIST itself). tt: `FuzzyTsetlinMachine(784, 10, n_clauses=20, T=16, s=800, max_failed_literals=75, max_included_literals=150)`, batch 32 and 100, GPU (GitHub #29). Tsetlin.jl runs in Julia through `experiments/fuzzy_tm/code/fptm.jl`; its epoch times are measured inside Julia after a warm-up compile, and its memory is not measured. |
 
 ---------------------------------------------------------------------------------------------------
 

@@ -4,7 +4,7 @@
 the library-neutral model description and the library-specific constructor arguments. Nothing
 here is tuned; every value is the published one (rule P3).
 
-Libraries: pytm, pytmpar, pytmcuda, tmu, gt, tt.
+Libraries: pytm, pytmpar, pytmcuda, tmu, gt, tt; tsetlinjl only in the reproduction check R7.
 Modes: "default" for the external libraries. torchtsetlin has three (decisions D3, Q2):
     seq    feedback_mode="sequential" (the exact per-example algorithm)
     batch  feedback_mode="batch", batch 32 (flat / regression) or 16 (conv)
@@ -48,6 +48,11 @@ BENCH = {
                s=10.0, boost=True, weighted=True, patch=10, shape=(28, 28), n_classes=10),
     "R4": dict(task="classification", model="flat", epochs=60, seeds=1, data="B4", C=2000, T=5000,
                s=10.0, boost=True, weighted=True, budget=32, n_classes=10),
+    # R7: Tsetlin.jl's own MNIST example (Fuzzy-Pattern Tsetlin machine, examples/MNIST/mnist.jl:
+    # CLAUSES=20, T=16, S=800, L=150, LF=75, 1000 epochs), on this benchmark's MNIST bits, and
+    # torchtsetlin's FuzzyTsetlinMachine at the same setting (GitHub #29).
+    "R7": dict(task="classification", model="fuzzy", epochs=1000, seeds=1, data="B4", C=20, T=16,
+               s=800, L=150, LF=75, boost=True, weighted=False, n_classes=10),
 }
 
 # Which libraries implement each benchmark's model (config_map §(b)); tt-seq only where the
@@ -63,11 +68,11 @@ LIBS = {
     "B8": ["pytm", "pytmpar", "pytmcuda", "tmu", "tt"],
     "B9": ["pytm", "pytmpar", "pytmcuda", "tmu", "gt", "tt"],
     "B10": ["pytm", "pytmpar", "pytmcuda", "tmu", "tt"],
-    "R1": ["pytm"], "R2": ["pytmpar"], "R3": ["pytmcuda"], "R4": ["tmu"],
+    "R1": ["pytm"], "R2": ["pytmpar"], "R3": ["pytmcuda"], "R4": ["tmu"], "R7": ["tsetlinjl", "tt"],
 }
 # D10 (user, 2026-10-23): tt-seq only on B1, B2, B3, B10 (406 s/epoch on MNIST even on the GPU).
 TT_MODES = {b: ["seq", "batch", "b100"] for b in ("B1", "B2", "B3", "B10")}
-TT_MODES.update({b: ["batch", "b100"] for b in ("B4", "B5", "B7", "B8", "B9")})
+TT_MODES.update({b: ["batch", "b100"] for b in ("B4", "B5", "B7", "B8", "B9", "R7")})
 # D10: tt on the CPU is timed over this many epochs (per-epoch rate; its accuracy comes from the
 # identical algorithm on the GPU), except B6, which keeps its 5-epoch protocol.
 TT_CPU_TIMING_EPOCHS = 3
@@ -150,6 +155,13 @@ def _common(b, lib, mode):
         return dict(kwargs=dict(n_clauses=C * b["n_classes"], s=s, threshold=T,
                                 boost_true_positives=boost),
                     trainer=dict(feedback_type="uniform"))
+    if lib == "tsetlinjl":
+        assert model == "fuzzy"
+        return dict(kwargs=dict(clauses=C, T=T, S=int(s), L=b["L"], LF=b["LF"], states=256, limit=128))
+    if lib == "tt" and model == "fuzzy":
+        return dict(cls="FuzzyTsetlinMachine",
+                    kwargs=dict(n_clauses=C, T=T, s=s, max_failed_literals=b["LF"],
+                                max_included_literals=b["L"]))
     if lib == "tt":
         kw = dict(n_clauses=C, T=T, s=s, boost_true_positive=boost)
         if model == "regression":

@@ -18,7 +18,7 @@ RES = HERE / "results"
 PAPER = Path("/work/vajira/DL2026/PAPER---torchtsetlin--Journal-of-Machine-Learning-Research/paper")
 
 LIB_NAME = {"pytm": "pyTM", "pytmpar": "pyTM-Par", "pytmcuda": "pyTM-CUDA", "tmu": "tmu",
-            "gt": "GT", "tt": "tt"}
+            "gt": "GT", "tt": "tt", "tsetlinjl": "Tsetlin.jl"}
 ORDER = ["pytm", "pytmpar", "pytmcuda", "tmu", "gt", "tt"]
 BENCH_TITLE = {
     "B1": "Noisy XOR", "B2": "2-D Noisy XOR (conv)", "B3": "Breast cancer",
@@ -39,6 +39,9 @@ REPRO = {
     "R2": ("pyTM-Par README, MNIST weighted, epoch 100", 0.9814, 1.70, 1.08),
     "R3": ("pyTM-CUDA README, F-MNIST conv 8000 cl., epoch 30", 0.9094, 44.02, 6.12),
     "R4": ("tmu MNISTDemo (no published number)", None, None, None),
+    # Tsetlin.jl README: "98 %" for examples/MNIST/mnist.jl (1000 epochs in about 5 s, threads and
+    # CPU not given, so no time is compared). Here on this benchmark's MNIST bits.
+    "R7": ("Tsetlin.jl MNIST example (fuzzy clauses, 20 per class), epoch 1000", 0.98, None, None),
 }
 
 
@@ -160,7 +163,8 @@ def repro_table(repro, timing):
     for r in repro:
         rid = r["bench"]
         desc, acc, tr, te = REPRO.get(rid, (rid, None, None, None))
-        rows.append(dict(id=rid, variant=variant_label(r["_variant"]), desc=desc,
+        label = variant_label(r["_variant"]) + ("" if r["mode"] == "default" else f" [{r['mode']}]")
+        rows.append(dict(id=rid, variant=label, desc=desc,
                          acc=r["final"]["accuracy"], acc_pub=acc,
                          train_s=r["timing"]["train_s_median_after1"], train_pub=tr,
                          test_s=r["timing"]["test_s_median"], test_pub=te,
@@ -432,8 +436,8 @@ def write_paper_tables(timing, seeds, b6, b6acc, rep):
     L = [HEADER, r"\begin{tabular}{@{}llrr@{}}", r"\toprule",
          r"ID & Library and check & Acc.\ (\%) & Train s/epoch \\", r"\midrule"]
     for r in rep:
-        if r["id"] == "R4" and "GPU" in r["variant"]:
-            continue
+        if (r["id"] == "R4" and "GPU" in r["variant"]) or r["id"] not in names:
+            continue                       # R7 (Tsetlin.jl, fuzzy clauses) is not in the paper's table
         acc = f"{r['acc'] * 100:.2f}" + (f" ({r['acc_pub'] * 100:.2f})" if r["acc_pub"] else "")
         tr = "--" if r["train_s"] is None else sig(r["train_s"]) + (f" ({r['train_pub']:g})" if r["train_pub"] else "")
         L.append(f"{r['id']} & {names[r['id']]} & {acc} & {tr} \\\\")

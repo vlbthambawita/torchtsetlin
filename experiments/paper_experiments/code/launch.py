@@ -51,7 +51,7 @@ def variants(bench, lib):
 
 
 def python_for(lib):
-    return MAIN_PY if lib == "tt" else str(CACHE / f"venv-{lib}" / "bin" / "python")
+    return MAIN_PY if lib in ("tt", "tsetlinjl") else str(CACHE / f"venv-{lib}" / "bin" / "python")
 
 
 def env_for(lib, device, threads, gpu):
@@ -165,6 +165,11 @@ def main():
             run_cell("repro", r, lib, "default", device, threads, 0, timing=True)
             if r == "R4":
                 run_cell("repro", r, lib, "default", "cuda", 1, 0, timing=True)
+        if not args.bench or "R7" in args.bench:     # Tsetlin.jl's MNIST example and tt's fuzzy model
+            for threads in (1, N_CORES):
+                run_cell("repro", "R7", "tsetlinjl", "default", "cpu", threads, 0, timing=True, epochs=args.epochs)
+            for mode in modes("R7", "tt"):
+                run_cell("repro", "R7", "tt", mode, "cuda", 1, 0, timing=True, epochs=args.epochs)
         return
     if args.what == "seeds":
         # accuracy seeds 1..n with each library's representative variant, run concurrently.
