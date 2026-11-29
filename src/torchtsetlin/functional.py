@@ -30,9 +30,11 @@ __all__ = [
     "to_literals",
     "clause_violations",
     "clause_outputs",
+    "fuzzy_clause_outputs",
     "vote_sums",
     "feedback_probabilities",
     "sample_negative_classes",
+    "apply_fuzzy_feedback",
     "sample_forget_events",
     "apply_feedback_rows",
     "commit_single_example",
@@ -107,6 +109,41 @@ def clause_outputs(
         if include_count is None:
             include_count = include.sum(dim=1)
         out = out & (include_count > 0).unsqueeze(0)
+    return out
+
+
+def fuzzy_clause_outputs(
+    literals: Tensor,
+    include: Tensor,
+    max_failed_literals: int,
+    include_count: Optional[Tensor] = None,
+    empty_value: bool = True,
+) -> Tensor:
+    """Fuzzy clause outputs of the Fuzzy-Pattern Tsetlin machine (Tsetlin.jl, arXiv:2508.08350).
+
+    A clause votes ``max(0, max_failed_literals - failed)``, where ``failed`` is the number of
+    its included literals that are False. It *matches* when the output is above 0, i.e. when
+    fewer than ``max_failed_literals`` included literals fail. ``max_failed_literals=1`` is
+    the ordinary clause (:func:`clause_outputs` as 0/1).
+
+    Args:
+        literals: ``(B, 2F)`` 0/1 floating tensor.
+        include: ``(C, 2F)`` 0/1 floating tensor of included literals.
+        max_failed_literals: ``LF``, at least 1.
+        include_count: optional ``(C,)`` included literals per clause; needed when
+            ``empty_value`` is ``False``.
+        empty_value: whether a clause without included literals votes (``True`` while
+            learning, ``False`` when predicting, the rule of the other models).
+
+    Returns:
+        ``(B, C)`` floating tensor (the dtype of ``include``) with integer values in
+        ``[0, max_failed_literals]``.
+    """
+    out = clause_violations(literals, include).neg_().add_(float(max_failed_literals)).clamp_(min=0)
+    if not empty_value:
+        if include_count is None:
+            include_count = include.sum(dim=1)
+        out = out * (include_count > 0).to(out.dtype).unsqueeze(0)
     return out
 
 
@@ -553,6 +590,96 @@ def apply_feedback(
         _cap_new_inclusions(new, was_included, N, int(max_included_literals), generator)
     state.copy_(new)
     return state
+
+
+def apply_fuzzy_feedback(
+    state: Tensor,
+    n_true: Tensor,
+    n_false: Tensor,
+    n_ib: Tensor,
+    n2: Tensor,
+    include: Tensor,
+    *,
+    n_states: int,
+    s: float,
+    max_included_literals: Optional[int] = None,
+    include_count: Optional[Tensor] = None,
+    literal_active: Optional[Tensor] = None,
+    generator: Optional[torch.Generator] = None,
+    forget_uniform: Optional[Tensor] = None,
+    rows: Optional[Tensor] = None,
+) -> Tensor:
+    """Automata transitions of the Fuzzy-Pattern Tsetlin machine (in place).
+
+    The counts are those of :func:`type_i_counts` / :func:`type_ii_counts`, with "the clause
+    matched" meaning a fuzzy output above 0. The rules differ from :func:`apply_feedback`:
+
+    * Type I on a matching clause: every True literal moves one step towards inclusion with
+      probability 1, and every *excluded* False literal one step away from it with probability
+      1. Included False literals are not touched (a fuzzy clause tolerates them).
+    * Type I on a clause that does not match: every literal one step towards exclusion with
+      probability ``1/s`` (this is the only place ``s`` is used, hence the large values).
+    * Type II on a matching clause: every excluded False literal one step towards inclusion.
+    * ``max_included_literals`` is a gate: a clause that includes that many literals or more
+      gets no steps towards inclusion from Type I. Nothing is reverted and its Type I
+      feedback does not turn into forgetting.
+
+    "Included" and "excluded" refer to ``include``, the mask before this call, for every
+    event of the batch. Only the clauses with at least one event are read and written.
+
+    Args:
+        state: ``(C, 2F)`` integer TA states, modified in place.
+        n_true: ``(C, 2F)`` Type I events of matching clauses with the literal True.
+        n_false: ``(C, 2F)`` Type I events of matching clauses with the literal False.
+        n_ib: ``(C,)`` Type I events of clauses that did not match.
+        n2: ``(C, 2F)`` Type II events of matching clauses with the literal False.
+        include: ``(C, 2F)`` 0/1 mask of the included literals before the update.
+        n_states: ``N`` states per action (include iff ``state >= N``).
+        s: specificity; forget probability ``1/s`` for clauses that do not match.
+        max_included_literals: the gate ``L`` (``None``: no gate).
+        include_count: ``(C,)`` included literals per clause (needed for the gate).
+        literal_active: optional ``(2F,)`` 0/1 mask; inactive literals receive no feedback.
+        generator: optional RNG.
+        forget_uniform: optional ``(C, 2F)`` uniforms in ``[0, 1)`` that decide the ``1/s``
+            forgetting instead of the RNG; only valid when no clause has more than one
+            Type Ib event (single examples). For tests against a reference implementation.
+        rows: optional ``(C,)`` bool mask of the clauses with Type I or Type II events of a
+            matching clause (every other row of ``n_true``, ``n_false`` and ``n2`` is zero);
+            saves a pass over the counts.
+
+    Returns:
+        ``(C,)`` bool mask of the clauses that were updated.
+    """
+    N = int(n_states)
+    if rows is None:
+        rows = (n_true[:, 0] + n_false[:, 0] > 0) | (n2.sum(dim=1) > 0)
+    rows = rows | (n_ib > 0)
+    idx = rows.nonzero().squeeze(1)
+    if idx.numel() == 0:
+        return rows
+    excluded = (include[idx] == 0).to(n_true.dtype)
+    plus = n_true[idx]
+    if max_included_literals is not None:
+        if include_count is None:
+            include_count = count_included(state, N)
+        plus = plus * (include_count[idx] < int(max_included_literals)).to(plus.dtype).unsqueeze(1)
+    delta = plus - n_false[idx] * excluded + n2[idx] * excluded
+    nib = n_ib[idx]
+    if bool((nib > 0).any()):
+        if forget_uniform is not None:
+            if float(nib.max()) > 1:
+                raise ValueError("forget_uniform needs at most one Type Ib event per clause")
+            delta -= (forget_uniform[idx] < 1.0 / float(s)).to(delta.dtype) * nib.unsqueeze(1)
+        else:
+            ib = (nib > 0).nonzero().squeeze(1)
+            counts = nib[ib].unsqueeze(1).expand(-1, state.shape[1]).contiguous()
+            delta[ib] -= _binomial(counts, 1.0 / float(s), generator)
+    if literal_active is not None:
+        delta.mul_(literal_active.to(delta.dtype).unsqueeze(0))
+    # formed in a wide buffer and clamped before the cast: uint8 states never wrap
+    new = delta.add_(state[idx]).clamp_(0, 2 * N - 1)
+    state[idx] = new.to(state.dtype)
+    return rows
 
 
 def apply_feedback_blocks(

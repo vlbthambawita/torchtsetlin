@@ -219,6 +219,16 @@ do not reuse them after the call.
   aliases the buffer, so `_apply` re-points it after `.to(device)`. A new commit path must take
   `literal_active`, or switched-off literals start learning
   (`tests/test_literals.py` runs every model family on every path).
+- **`FuzzyTsetlinMachine` (`models/fuzzy.py`, issues #26/#29) has its own rules and its own
+  commit.** Its `_evaluate` returns integer-valued floats `max(0, LF - failed)`, not booleans
+  ("matches" is `out > 0`), so it overrides `_accumulate_literals`, and `_commit` calls
+  `F.apply_fuzzy_feedback` (deterministic Type I on matching clauses, excluded False literals
+  only; `max_included_literals` is a gate, never Type Ib). It declines events mode, fused
+  single examples and CUDA graphs (`_events_eligible`, `_fuse_single_examples`, `_graphs_ok`
+  return `False`): a standard kernel must never commit for it. `tests/test_fuzzy.py` pins single
+  examples bit for bit against a per-example port of Tsetlin.jl (`tests/fuzzy_reference.py`)
+  through two seams, `model._uniform` and `_commit(acc, forget_uniform=)`; the test uses
+  powers of two for `T` and `s` so float32 and float64 agree on every draw.
 - Optional dependencies are import-guarded: `viz` needs matplotlib, `data.load_*_boolean` needs torchvision,
   some examples need scikit-learn.
 

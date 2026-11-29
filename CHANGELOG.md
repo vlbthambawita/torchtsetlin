@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**New model `FuzzyTsetlinMachine`** (issues #26 and #29): the Fuzzy-Pattern Tsetlin machine of
+Tsetlin.jl (arXiv:2508.08350) for flat inputs. A clause votes
+`max(0, max_failed_literals - failed)`, where `failed` counts its included literals that are
+False, and the feedback is changed to fit: on a matching clause Type I moves every True literal
+towards inclusion and every excluded False literal away from it with probability 1,
+`max_included_literals` is a gate on the inclusion steps, and every class learns from every
+example (`negative_classes="all"`). Batch and sequential mode, CPU and CUDA, `literals=` and
+dropout work as for the other models. This first version commits with one eager routine: it
+does not use the compiled kernels, the Triton commit or CUDA graphs yet. The existing models
+are unchanged.
+
 ## 0.7.4 (2026-11-23)
 
 **New option `literals`: restrict a clause to one kind of literal** (issue #23). Every model

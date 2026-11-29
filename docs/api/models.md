@@ -17,6 +17,8 @@ folded votes `(B·H·W, K)`.
 
 ::: torchtsetlin.models.TsetlinMachine
 
+::: torchtsetlin.models.FuzzyTsetlinMachine
+
 ::: torchtsetlin.models.CoalescedTsetlinMachine
 
 ::: torchtsetlin.models.RegressionTsetlinMachine

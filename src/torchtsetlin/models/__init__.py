@@ -12,6 +12,7 @@ from .conv import (
     ConvRegressionTsetlinMachine,
     ConvTsetlinMachine,
 )
+from .fuzzy import FuzzyTsetlinMachine
 from .graph import GraphTsetlinMachine
 from .regression import RegressionTsetlinMachine
 from .segmentation import (
@@ -23,6 +24,7 @@ __all__ = [
     "TsetlinMachineBase",
     "FeedbackAccumulator",
     "TsetlinMachine",
+    "FuzzyTsetlinMachine",
     "CoalescedTsetlinMachine",
     "RegressionTsetlinMachine",
     "ConvTsetlinMachine",

@@ -21,6 +21,7 @@ from .models import (
     ConvCoalescedTsetlinMachine,
     ConvRegressionTsetlinMachine,
     ConvTsetlinMachine,
+    FuzzyTsetlinMachine,
     GraphTsetlinMachine,
     RegressionTsetlinMachine,
     SegmentationTsetlinMachine,
@@ -55,6 +56,7 @@ __all__ = [
     # models
     "TsetlinMachineBase",
     "TsetlinMachine",
+    "FuzzyTsetlinMachine",
     "CoalescedTsetlinMachine",
     "RegressionTsetlinMachine",
     "ConvTsetlinMachine",
