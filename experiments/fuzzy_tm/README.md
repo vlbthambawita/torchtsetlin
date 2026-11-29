@@ -47,6 +47,6 @@ next to the `proto` jobs on a GPU). Do not run anything else on the CPU during `
 
 ## State
 
-Built and smoke-tested on 2026-11-26. Measured so far (seed 0, `REPORT.md`): E1, E2 and the clause sweep
-(2026-11-27). E4 and E5 on MNIST and Fashion-MNIST were started on 2026-11-28 with `run_e4_e5.sh`; their
-records are not in the report yet. E3 (standard-machine rows), the IMDb ablation and E6 have not been run.
+Built and smoke-tested on 2026-11-26. Measured (seed 0, `REPORT.md`): E1, E2, the clause sweep (2026-11-27),
+E4 and E5 on MNIST and Fashion-MNIST, and the standard-machine rows of E3 on those two datasets (2026-11-29).
+Not run: E3 on the other four datasets, the Tsetlin.jl rows on Fashion-MNIST, the IMDb ablation, E6.
