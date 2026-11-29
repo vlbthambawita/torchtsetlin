@@ -111,6 +111,32 @@ def run_tt(job, device):
                                       n_clauses_total=int(m.ta_state.shape[0])))
 
 
+def run_lib(job, device):
+    """`tt.FuzzyTsetlinMachine` (issue #29). The library keeps the include limit at the midpoint."""
+    import torch
+
+    import torchtsetlin as tt
+    p = job["params"]
+    assert p["include_limit"] * 2 == p["n_states"], "the library model has its include limit at the midpoint"
+
+    def build(F, K, dev):
+        return tt.FuzzyTsetlinMachine(F, K, n_clauses=p["clauses"], T=p["T"], s=p["s"], n_states=p["n_states"] // 2,
+                                      max_failed_literals=p["LF"], max_included_literals=p["L"]).to(dev)
+
+    def update(m, x, y):
+        m.train()
+        m.update(x, y, sequential=job["batch"] == 1)
+
+    def predict(m, x):
+        m.eval()                                   # empty clauses do not vote when predicting
+        with torch.no_grad():
+            return torch.cat([m.predict(x[i:i + 4096]) for i in range(0, len(x), 4096)])
+
+    return _torch_loop(job, device, build, update, predict,
+                       lambda m: dict(literals_per_clause=float(m.include_count.float().mean()),
+                                      n_clauses_total=int(m.ta_state.shape[0])))
+
+
 # ---------------------------------------------------------------------- Tsetlin.jl
 def _julia(args, threads, cwd=None, log=None):
     cmd = [str(JULIA), "-O3", "-t", str(threads)] + args
@@ -182,7 +208,7 @@ def run_jl_example(job, device):
     return dict(parse_example(text), process_wall_s=time.perf_counter() - t0, log=str(log.relative_to(HERE)))
 
 
-IMPL = dict(proto=run_proto, tt=run_tt, jl=run_jl, jl_example=run_jl_example)
+IMPL = dict(proto=run_proto, tt=run_tt, lib=run_lib, jl=run_jl, jl_example=run_jl_example)
 
 
 def main():

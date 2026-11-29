@@ -94,6 +94,23 @@ def tt(dataset, seed, n=None, device="cuda", threads=None, tag="", epochs=None):
                 params=dict(clauses=n, T=T, s=s, boost=boost, weighted=weighted))
 
 
+def lib(dataset, n, seed, batch=1, epochs=None):
+    """The library model (`tt.FuzzyTsetlinMachine`, issue #29) at the prototype's setting."""
+    mode = "seq" if batch == 1 else f"b{batch}"
+    return dict(name=f"lib_{dataset}_c{n}_{mode}_s{seed}", impl="lib", dataset=dataset, seed=seed, batch=batch,
+                params=fptm_params(dataset, n), epochs=epochs or EPOCHS[dataset],
+                row="library" + ("" if batch == 1 else f", batch {batch}"))
+
+
+def e8():
+    """Issue #29, step 3: the library model against the prototype's records (same setting, same batch)."""
+    out = []
+    for seed in SEEDS:
+        out += [lib(ds, n, seed, batch=TT_BATCH) for ds in ("mnist", "fmnist") for n in (20, 200)]
+        out += [lib("mnist", n, seed) for n in (20, 200)]
+    return out
+
+
 def e1():
     return [dict(name=f"jl_example_mnist_t{t}", impl="jl_example", dataset="mnist(MLDatasets)", seed=0,
                  threads=t, epochs=1000, params={}, row=f"mnist.jl unchanged, {t} threads")
@@ -210,7 +227,7 @@ def sweep():
     return out
 
 
-PHASES = dict(e1=e1, e2=e2, e3=e3, e4=e4, e5=e5, e6=e6, smoke=smoke, sweep=sweep)
+PHASES = dict(e1=e1, e2=e2, e3=e3, e4=e4, e5=e5, e6=e6, e8=e8, smoke=smoke, sweep=sweep)
 
 
 def jobs(phase):

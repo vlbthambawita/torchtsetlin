@@ -144,6 +144,29 @@ def smoke():
     print("Smoke runs use small subsets and few epochs: they show that the pipeline works, nothing else.")
 
 
+def e8(recs):
+    """Library model against the prototype's record of the same dataset, clause count and batch."""
+    L, n = ["| Dataset | Clauses per class | Update | Library acc % | Prototype acc % | Difference (pp) | "
+            "Library literals | Prototype literals | Library train s/epoch | Within 0.5 pp |", "|" + "---|" * 10], 0
+    for j in jobs("e8"):
+        r = recs.get(j["name"])
+        if r is None:
+            continue
+        n += 1
+        c, mode = j["params"]["clauses"], "seq" if j["batch"] == 1 else f"b{j['batch']}"
+        p = recs.get(f"proto_{j['dataset']}_c{c}_{mode}_s{j['seed']}")
+        a = 100 * r["final"]["acc"]
+        row = f"| {j['dataset']} | {c} | {'sequential' if j['batch'] == 1 else 'batch ' + str(j['batch'])} | {a:.2f} | "
+        if p is None:
+            row += f"– | – | {r['literals_per_clause']:.1f} | – | {r['train_s_median']:.2f} | – |"
+        else:
+            d = a - 100 * p["final"]["acc"]
+            row += (f"{100 * p['final']['acc']:.2f} | {d:+.2f} | {r['literals_per_clause']:.1f} | "
+                    f"{p['literals_per_clause']:.1f} | {r['train_s_median']:.2f} | {'yes' if abs(d) <= 0.5 else 'NO'} |")
+        L.append(row)
+    return (L if n else ["No records yet."]) + [""]
+
+
 def main():
     if "--smoke" in sys.argv:
         return smoke()
@@ -161,6 +184,8 @@ def main():
     L += ["## E5. Batch updates against sequential", ""] + deltas(recs, "e5", "prototype native", "Update")
     L += ["## E6. Speed (reference only; the prototype is not timed here)", ""] + e6(recs)
     L += ["## Speed against the clause count (MNIST subset, timing only)", ""] + sweep(recs)
+    L += ["## E8. The library model (`tt.FuzzyTsetlinMachine`, issue #29) against the prototype", "",
+          "Same setting, same update mode, seed 0 on both sides (the random streams differ).", ""] + e8(recs)
     (HERE / "REPORT.md").write_text("\n".join(L))
     print(f"REPORT.md written from {len(recs)} records")
 
