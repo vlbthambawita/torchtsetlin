@@ -117,8 +117,12 @@ class Trainer:
     def _seg_multi_label(self) -> bool:
         return self.task == "segmentation" and bool(getattr(self.model, "multi_label", False))
 
-    def _seg_targets(self, y: Tensor, n: int) -> Tensor:
-        """Targets on the model's output grid: ``(B, P)`` labels or ``(B, P, K)`` masks."""
+    def _seg_targets(self, y: Tensor, n: int, check: bool = True) -> Tensor:
+        """Targets on the model's output grid: ``(B, P)`` labels or ``(B, P, K)`` masks.
+        ``check=False`` skips the label validation of a single-label model (a host readback)
+        for targets the model has just validated itself."""
+        if not check and not self._seg_multi_label:
+            return self.model._label_map_to_patches(y, n, self.device)
         return self.model._coerce_targets(y, n, self.device)
 
     def _batches(self, data: DataLike, batch_size: int, shuffle: bool) -> Iterable:
@@ -183,40 +187,45 @@ class Trainer:
             if self.model.drop_granularity == "epoch":
                 self.model.resample_dropout()
             t0 = time.time()
-            correct, total, err_sum = 0.0, 0, 0.0
+            # The running sums stay on the device and are read back once per epoch: a Python
+            # number per batch would make the host wait for every update (GitHub #31).
+            total = 0
+            correct, err_sum, ignored = torch.zeros(3, dtype=M.wide_float(self.device), device=self.device).unbind(0)
             for b, (x, y) in enumerate(batches):
                 x, y = self._move(x, y)
                 self._call("on_batch_begin", b, logs)
                 votes = self.model.update(x, y)
                 total += votes.shape[0]
                 if self.task == "segmentation":
-                    tgt = self._seg_targets(y, x.shape[0])
+                    tgt = self._seg_targets(y, x.shape[0], check=False)  # update() validated them
                     if self._seg_multi_label:
                         flat = tgt.reshape(-1, tgt.shape[-1])
-                        correct += float(((votes > 0) == flat.bool()).float().mean(dim=1).sum())
+                        correct += ((votes > 0) == flat.bool()).float().mean(dim=1).sum()
                     else:
                         flat = tgt.reshape(-1)
                         ignore = getattr(self.model, "ignore_index", None)
-                        keep = flat != ignore if ignore is not None else None
-                        pred = votes.argmax(dim=1)
-                        if keep is not None:
-                            pred, flat = pred[keep], flat[keep]
-                            total -= int((~keep).sum())
-                        correct += float((pred == flat).sum())
+                        hit = votes.argmax(dim=1) == flat
+                        if ignore is not None:  # ignored pixels count neither as hits nor in the total
+                            keep = flat != ignore
+                            hit = hit & keep
+                            ignored += (~keep).sum()
+                        correct += hit.sum()
                 elif self.task == "classification":
-                    correct += float((votes.argmax(dim=1) == y.view(-1)).sum())
+                    correct += (votes.argmax(dim=1) == y.view(-1)).sum()
                 elif self.task == "multilabel":
-                    correct += float(((votes > 0) == y.bool()).float().mean(dim=1).sum())
+                    correct += ((votes > 0) == y.bool()).float().mean(dim=1).sum()
                 else:
-                    err_sum += float((self.model.votes_to_targets(votes) - y.view(-1)).abs().sum())
+                    err_sum += (self.model.votes_to_targets(votes) - y.view(-1)).abs().sum()
                 self.global_step += 1
                 self._call("on_batch_end", b, logs)
+            n_correct, n_err, n_ignored = torch.stack([correct, err_sum, ignored]).tolist()  # one readback
+            total -= int(n_ignored)
             logs["epoch_time"] = time.time() - t0
             if total:
                 if self.task == "regression":
-                    logs["batch_mae"] = err_sum / total
+                    logs["batch_mae"] = n_err / total
                 else:
-                    logs["batch_accuracy"] = correct / total
+                    logs["batch_accuracy"] = n_correct / total
             if eval_train:
                 logs.update({f"train_{k}": v for k, v in self.evaluate(train_data, prefix="").items()})
             if val_data is not None:
@@ -321,16 +330,16 @@ class Trainer:
         ignore = getattr(self.model, "ignore_index", None)
         names = getattr(self.model, "class_names", None)
         if self._seg_multi_label:
-            tp = fp = fn = correct = total = 0.0
+            sums = torch.zeros(4, dtype=M.wide_float(self.device), device=self.device)  # tp, fp, fn, correct
+            total = 0.0
             for x, y in self._batches(data, bs, shuffle=False):
                 x, y = self._move(x, y)
                 pred = self.model.predict(x).permute(0, 2, 3, 1).reshape(-1, K)
                 tgt = self._seg_targets(y, x.shape[0]).reshape(-1, K).bool()
-                tp += float((pred & tgt).sum())
-                fp += float((pred & ~tgt).sum())
-                fn += float((~pred & tgt).sum())
-                correct += float((pred == tgt).sum())
+                sums += torch.stack([(pred & tgt).sum(), (pred & ~tgt).sum(), (~pred & tgt).sum(),
+                                     (pred == tgt).sum()])
                 total += float(pred.numel())
+            tp, fp, fn, correct = sums.tolist()  # one readback for the whole evaluation
             precision = tp / max(tp + fp, 1.0)
             recall = tp / max(tp + fn, 1.0)
             return {

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.2 (2026-11-29)
+
+**The `Trainer` no longer waits for the GPU after every batch** (issue #31). `Trainer.fit` kept its
+running `batch_accuracy` / `batch_mae` as Python numbers, which read a value back from the device,
+and so waited for the whole update, once per batch. The running sums now stay on the device and are
+read back once per epoch. MNIST on an RTX 3090 through `Trainer.fit`: 0.74 s → 0.61 s per epoch
+(`TsetlinMachine`, 100 clauses per class, batch 32), 1.96 s → 1.59 s (2 000 clauses per class) and
+0.50 s → 0.39 s (`FuzzyTsetlinMachine`, 20 clauses per class, batch 50). The logged values are the
+same. Also: the multi-label segmentation evaluation and `metrics.regression_metrics` /
+`metrics.multilabel_metrics` read their results back once, and the label check of the segmentation
+models costs one readback per update instead of three (it still raises a `ValueError` for a bad
+label). Training on the CPU and code that calls `model.update` directly are unaffected.
+
 ## 0.8.1 (2026-11-29)
 
 `FuzzyTsetlinMachine` gets its fast paths, its interpretation tools and its documentation

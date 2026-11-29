@@ -539,8 +539,10 @@ class SegmentationTsetlinMachine(_DenseMixin, TsetlinMachine):
 
     def _coerce_targets(self, y, n: int, device: torch.device) -> Tensor:  # type: ignore[override]
         ym = self._label_map_to_patches(y, n, device)
-        ok = ym if self.ignore_index is None else ym[ym != self.ignore_index]
-        if ok.numel() and (bool((ok < 0).any()) or bool((ok >= self.n_classes).any())):
+        bad = (ym < 0) | (ym >= self.n_classes)
+        if self.ignore_index is not None:
+            bad = bad & (ym != self.ignore_index)
+        if bool(bad.any()):  # one host readback per call (boolean indexing would add two more)
             raise ValueError(f"labels must lie in [0, {self.n_classes - 1}] (or equal ignore_index)")
         return ym
 

@@ -6,6 +6,7 @@ avoid extra dependencies and stay on the GPU.
 
 from __future__ import annotations
 
+import math
 from typing import Dict, Optional, Sequence, Tuple
 
 import torch
@@ -101,16 +102,24 @@ def classification_report(
     return "\n".join(lines)
 
 
+def wide_float(device: torch.device) -> torch.dtype:
+    """The widest floating dtype of ``device`` for sums that are read back once: ``float64``
+    (exact for counts up to 2**53), ``float32`` on MPS, which has no ``float64``."""
+    return torch.float32 if torch.device(device).type == "mps" else torch.float64
+
+
 def regression_metrics(pred: Tensor, y: Tensor) -> Dict[str, float]:
     """MAE, RMSE and R^2."""
     pred = pred.to(torch.float64).view(-1)
     y = y.to(torch.float64).view(-1)
     err = pred - y
-    ss_res = float((err**2).sum())
-    ss_tot = float(((y - y.mean()) ** 2).sum())
+    # one readback for the four numbers (each float(tensor) is a host synchronisation on CUDA)
+    ss_res, ss_tot, mae, mse = torch.stack(
+        [(err**2).sum(), ((y - y.mean()) ** 2).sum(), err.abs().mean(), (err**2).mean()]
+    ).tolist()
     return {
-        "mae": float(err.abs().mean()),
-        "rmse": float((err**2).mean().sqrt()),
+        "mae": mae,
+        "rmse": math.sqrt(mse),
         "r2": 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan"),
     }
 
@@ -119,14 +128,16 @@ def multilabel_metrics(pred: Tensor, y: Tensor) -> Dict[str, float]:
     """Subset accuracy, Hamming accuracy and micro-F1 for Boolean ``(B, K)`` predictions."""
     pred = pred.bool()
     y = y.bool()
-    tp = float((pred & y).sum())
-    fp = float((pred & ~y).sum())
-    fn = float((~pred & y).sum())
+    same = pred == y
+    parts = [(pred & y).sum(), (pred & ~y).sum(), (~pred & y).sum(),
+             same.all(dim=1).float().mean(), same.float().mean()]
+    wide = wide_float(pred.device)  # counts stay exact
+    tp, fp, fn, subset, hamming = torch.stack([p.to(wide) for p in parts]).tolist()  # one readback
     precision = tp / max(tp + fp, 1.0)
     recall = tp / max(tp + fn, 1.0)
     return {
-        "subset_accuracy": float((pred == y).all(dim=1).float().mean()),
-        "hamming_accuracy": float((pred == y).float().mean()),
+        "subset_accuracy": subset,
+        "hamming_accuracy": hamming,
         "micro_f1": 2 * precision * recall / max(precision + recall, 1e-12),
     }
 
