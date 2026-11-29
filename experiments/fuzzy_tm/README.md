@@ -49,5 +49,5 @@ next to the `proto` jobs on a GPU). Do not run anything else on the CPU during `
 
 Built and smoke-tested on 2026-11-26. Measured (seed 0, `REPORT.md`): E1, E2, the clause sweep (2026-11-27),
 E4 and E5 on MNIST and Fashion-MNIST, and the standard-machine rows of E3 on those two datasets (2026-11-29).
-E8 (2026-11-29/30): the library model `tt.FuzzyTsetlinMachine` (issue #29) against the prototype's records.
+E8 (2026-11-29): the library model `tt.FuzzyTsetlinMachine` (issue #29) against the prototype's records.
 Not run: E3 on the other four datasets, the Tsetlin.jl rows on Fashion-MNIST, the IMDb ablation, E6.

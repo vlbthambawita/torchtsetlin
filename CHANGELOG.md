@@ -1,17 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-11-29)
 
 **New model `FuzzyTsetlinMachine`** (issues #26 and #29): the Fuzzy-Pattern Tsetlin machine of
-Tsetlin.jl (arXiv:2508.08350) for flat inputs. A clause votes
-`max(0, max_failed_literals - failed)`, where `failed` counts its included literals that are
-False, and the feedback is changed to fit: on a matching clause Type I moves every True literal
-towards inclusion and every excluded False literal away from it with probability 1,
-`max_included_literals` is a gate on the inclusion steps, and every class learns from every
-example (`negative_classes="all"`). Batch and sequential mode, CPU and CUDA, `literals=` and
-dropout work as for the other models. This first version commits with one eager routine: it
-does not use the compiled kernels, the Triton commit or CUDA graphs yet. The existing models
-are unchanged.
+Tsetlin.jl (arXiv:2508.08350) for flat inputs.
+
+- **Fuzzy clause output.** A clause votes `max(0, max_failed_literals - failed)`, where `failed`
+  counts its included literals that are False, so a long clause still votes, with less weight,
+  when a few of its literals fail. `max_failed_literals=1` is the ordinary 0/1 output.
+- **Feedback to fit.** On a matching clause, Type I moves every True literal towards inclusion
+  and every *excluded* False literal away from it, both with probability 1; included False
+  literals are not touched. On a clause that does not match, every literal is forgotten with
+  probability `1/s` (the only use of `s`, hence values of 200 to 2 000). Type II is the standard
+  rule. `max_included_literals` is a gate on the inclusion steps (nothing is reverted, and
+  Type I does not turn into forgetting). Every class learns from every example
+  (`negative_classes="all"`; `"one"` draws a single negative class).
+- **Same interface as the other models.** Batch and sequential mode, CPU and CUDA, `literals=`,
+  dropout, lazy `n_features`, `state_dict`, `rules()`. New functional pieces:
+  `functional.fuzzy_clause_outputs` and `functional.apply_fuzzy_feedback`.
+- **Measured** (`experiments/fuzzy_tm/REPORT.md`, one seed, 100 epochs, batch 50): 97.53 % on
+  MNIST with 20 clauses per class and 98.41 % with 200; 88.08 % and 89.31 % on Fashion-MNIST. The
+  standard machine at its best known setting with 2 000 clauses per class reaches 97.55 % and
+  88.80 % in the same harness. Single examples follow a per-example port of Tsetlin.jl's
+  `feedback!` state for state (`tests/test_fuzzy.py`).
+- **Limits of this first version.** It commits with one eager routine and does not use the
+  compiled kernels, the Triton commit or CUDA graphs yet: about 2 s per MNIST epoch at batch 50
+  on an RTX 3090, but about 70 s in sequential mode. No clause weights, no convolutional or
+  regression variant, and the include limit stays at the midpoint.
+
+The existing models are unchanged: they train and predict exactly as in 0.7.4.
 
 ## 0.7.4 (2026-11-23)
 

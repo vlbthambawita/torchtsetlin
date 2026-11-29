@@ -44,7 +44,7 @@ from .train import (
 )
 from .utils import seed_everything
 
-__version__ = "0.7.4"
+__version__ = "0.8.0"
 __all__ = [
     "__version__",
     # sub-packages
