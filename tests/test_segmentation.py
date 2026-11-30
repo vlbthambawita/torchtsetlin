@@ -428,6 +428,52 @@ def test_boundary_f1():
     assert tt.metrics.boundary_f1(flat, truth, tolerance=2) == 0.0
 
 
+def test_boundary_f1_does_not_read_the_prediction_at_ignored_pixels():
+    """GitHub #32: two predictions that differ only at an ignored pixel get the same score."""
+    bf = tt.metrics.boundary_f1
+    target = torch.tensor([[[0, 0, 1, 1, 255, 1, 1]]])
+    a = torch.tensor([[[0, 0, 1, 0, 0, 1, 1]]])
+    b = torch.tensor([[[0, 0, 1, 0, 1, 1, 1]]])
+    # predicted boundary pixels 1, 2, 3; true ones 1, 2: precision 2/3, recall 1
+    assert bf(a, target, tolerance=0, ignore_index=255) == pytest.approx(0.8)
+    assert bf(b, target, tolerance=0, ignore_index=255) == pytest.approx(0.8)
+
+    g = torch.Generator().manual_seed(0)
+    for tol in (0, 1, 2):
+        for _ in range(20):
+            tgt = torch.randint(0, 3, (2, 12, 12), generator=g)
+            hole = torch.rand(2, 12, 12, generator=g) < 0.2
+            pred = torch.randint(0, 3, (2, 12, 12), generator=g)
+            other = torch.where(hole, torch.randint(0, 3, (2, 12, 12), generator=g), pred)
+            tgt = torch.where(hole, torch.full_like(tgt, 255), tgt)
+            x, y = bf(pred, tgt, tolerance=tol, ignore_index=255), bf(other, tgt, tolerance=tol, ignore_index=255)
+            assert x == pytest.approx(y, nan_ok=True)
+
+
+def test_boundary_f1_ignored_pixels_make_no_boundary():
+    bf = tt.metrics.boundary_f1
+    # an ignored column between two classes: no pixel has a valid neighbour of another label
+    tgt = torch.zeros(1, 6, 7, dtype=torch.long)
+    tgt[:, :, 3] = 255
+    tgt[:, :, 4:] = 1
+    pred = torch.where(tgt == 255, torch.zeros_like(tgt), tgt)
+    assert tt.metrics._boundary_mask(tgt, tgt != 255).sum() == 0
+    assert tt.metrics._boundary_mask(pred, tgt != 255).sum() == 0
+    assert bf(pred, tgt, tolerance=0, ignore_index=255) != bf(pred, tgt, tolerance=0, ignore_index=255)   # nan: no edge
+    # a prediction that is wrong inside the valid region is still penalised
+    wrong = pred.clone()
+    wrong[:, :, 1] = 1
+    assert bf(wrong, tgt, tolerance=0, ignore_index=255) == 0.0
+    # no ignored pixel in the target: the argument changes nothing
+    g = torch.Generator().manual_seed(1)
+    t2, p2 = torch.randint(0, 3, (2, 10, 10), generator=g), torch.randint(0, 3, (2, 10, 10), generator=g)
+    for tol in (0, 2):
+        assert bf(p2, t2, tolerance=tol, ignore_index=255) == bf(p2, t2, tolerance=tol)
+    # and without ignore_index the mask is the one of 0.8.2: a pixel with a 4-neighbour of another label
+    lab = torch.tensor([[[0, 0, 1], [0, 2, 1]]])
+    assert tt.metrics._boundary_mask(lab)[0, 0].tolist() == [[False, True, True], [True, True, True]]
+
+
 def test_segmentation_report_renders():
     t = torch.randint(0, 3, (2, 8, 8))
     txt = tt.metrics.segmentation_report(t, t, class_names=["a", "b", "c"])

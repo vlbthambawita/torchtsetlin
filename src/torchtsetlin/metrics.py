@@ -335,17 +335,25 @@ def segmentation_report(
     return "\n".join(lines)
 
 
-def _boundary_mask(labels: Tensor) -> Tensor:
-    """``(B, 1, H, W)`` mask of pixels whose 4-neighbourhood contains another label."""
+def _boundary_mask(labels: Tensor, valid: Optional[Tensor] = None) -> Tensor:
+    """``(B, 1, H, W)`` mask of pixels with a 4-neighbour of another label. With ``valid``
+    (``(B, H, W)`` bool) an adjacency only counts when both of its pixels are valid, so a
+    pixel that is not valid is never a boundary pixel and never makes its neighbours one."""
     x = labels.unsqueeze(1).float()
     pad = torch.nn.functional.pad(x, (1, 1, 1, 1), mode="replicate")
-    diff = (
-        (pad[:, :, 1:-1, :-2] != x)
-        | (pad[:, :, 1:-1, 2:] != x)
-        | (pad[:, :, :-2, 1:-1] != x)
-        | (pad[:, :, 2:, 1:-1] != x)
-    )
-    return diff
+    shifts = ((slice(1, -1), slice(None, -2)), (slice(1, -1), slice(2, None)),
+              (slice(None, -2), slice(1, -1)), (slice(2, None), slice(1, -1)))
+    if valid is None:
+        diff = torch.zeros_like(x, dtype=torch.bool)
+        for ys, xs in shifts:
+            diff |= pad[:, :, ys, xs] != x
+        return diff
+    v = valid.unsqueeze(1)
+    vpad = torch.nn.functional.pad(v.float(), (1, 1, 1, 1), mode="replicate") > 0
+    diff = torch.zeros_like(v)
+    for ys, xs in shifts:
+        diff |= (pad[:, :, ys, xs] != x) & vpad[:, :, ys, xs]
+    return diff & v
 
 
 def boundary_f1(
@@ -362,6 +370,9 @@ def boundary_f1(
     edges are, which is what a per-pixel model with no smoothing tends to get wrong.
 
     Both arguments must be dense: vote maps ``(B, K, H, W)`` or label maps ``(B, H, W)``.
+    Pixels whose target equals ``ignore_index`` take no part: they are not boundary pixels and
+    an adjacency that touches one is not a boundary, so the prediction there cannot change
+    the score.
     """
     pred = votes_or_pred.argmax(dim=1) if votes_or_pred.dim() == 4 else votes_or_pred
     pred, tgt = pred.long(), target.long()
@@ -369,14 +380,12 @@ def boundary_f1(
         pred, tgt = pred.unsqueeze(0), tgt.unsqueeze(0)
     if pred.shape != tgt.shape:
         raise ValueError(f"prediction {tuple(pred.shape)} and target {tuple(tgt.shape)} differ")
-    valid = None
-    if ignore_index is not None:
-        valid = (tgt != int(ignore_index)).unsqueeze(1)
-        # Ignored pixels must not create spurious edges: give them the predicted label.
-        tgt = torch.where(tgt == int(ignore_index), pred, tgt)
-    bp, bt = _boundary_mask(pred), _boundary_mask(tgt)
-    if valid is not None:
-        bp, bt = bp & valid, bt & valid
+    # With ignore_index, a boundary is an adjacency between two pixels that both count: an
+    # ignored pixel is no boundary pixel and gives its neighbours none, in the prediction and
+    # in the target alike. (Before 0.8.3 the prediction was copied into the ignored pixels
+    # first, which let the prediction at an ignored pixel change the score; GitHub #32.)
+    valid = None if ignore_index is None else tgt != int(ignore_index)
+    bp, bt = _boundary_mask(pred, valid), _boundary_mask(tgt, valid)
     k = 2 * int(tolerance) + 1
     pool = torch.nn.functional.max_pool2d
     dt = pool(bt.float(), k, stride=1, padding=int(tolerance)) > 0

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.3 (2026-11-30)
+
+**Fix: `metrics.boundary_f1` with `ignore_index` no longer reads the prediction at ignored
+pixels** (issue #32). The function copied the prediction into the ignored pixels of the target
+before it looked for boundaries and masked those pixels afterwards. The copied label had by then
+decided whether the neighbours of an ignored pixel were boundary pixels, so two predictions that
+differed only at ignored pixels got different scores, and a boundary error next to an ignored
+region could be scored as correct (the example of the issue: 1.0 and 0.8 for the same error). A
+boundary is now an adjacency between two pixels that both count: an ignored pixel is no
+boundary pixel and gives its neighbours none, in the prediction and in the target. Scores
+computed with `ignore_index` on targets that contain ignored pixels change (they were too high
+where they differ); calls without `ignore_index` return exactly what they did. No change to any
+model: training and prediction are as in 0.8.2.
+
 ## 0.8.2 (2026-11-29)
 
 **The `Trainer` no longer waits for the GPU after every batch** (issue #31). `Trainer.fit` kept its
