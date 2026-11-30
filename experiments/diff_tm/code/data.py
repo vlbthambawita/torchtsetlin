@@ -2,6 +2,8 @@
 
 xor      Noisy XOR, 12 features, 40 % label noise in training, noise-free test (the library's generator)
 parity   4-bit parity among 8 features (the library's generator)
+fmnist   flat Fashion-MNIST, adaptive Gaussian threshold (the library's encoder)
+cifar10  flat CIFAR-10, 3-level colour thermometer, 45 000 / 5 000 / 10 000 (the reference programme's)
 mnist    flat MNIST, pixel > 75 (benchmark B4 of experiments/paper_experiments, the bits behind the
          standard-machine reference of experiments/fuzzy_tm); cached in .cache/data/mnist.npz
 
@@ -33,6 +35,42 @@ def _mnist():
         return {k: z[k] for k in z.files}
 
 
+def _fmnist():
+    """Flat Fashion-MNIST, adaptive Gaussian threshold (block 11, C 2) with the library's encoder: the
+    bits of experiments/conv_fuzzy_tm. experiments/fuzzy_tm used OpenCV's threshold (98.4 % of the bits
+    agree), so its records are not the reference here: the automata are trained again in this harness."""
+    f = CACHE / "data" / "fmnist.npz"
+    if not f.exists():
+        import torch
+
+        from torchtsetlin.data import AdaptiveThresholdEncoder
+        path = PROG.parent / "paper_experiments" / "code" / "prepare_data.py"
+        spec = importlib.util.spec_from_file_location("pe_prepare_data", path)
+        pd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pd)
+        (xtr, ytr), (xte, yte) = pd.keras_fashion_mnist()
+        enc = AdaptiveThresholdEncoder(11, 2.0)
+        bits = lambda x: torch.cat([enc(torch.as_tensor(np.ascontiguousarray(x[i:i + 5000])).float().unsqueeze(1))  # noqa: E731
+                                    for i in range(0, len(x), 5000)]).reshape(len(x), -1).numpy()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(f, x_train=bits(xtr), y_train=ytr, x_test=bits(xte), y_test=yte)
+    with np.load(f) as z:
+        return {k: z[k] for k in z.files}
+
+
+def _cifar10():
+    """Flat CIFAR-10 on the 3-level colour thermometer with the reference programme's validation split
+    (experiments/cifar10_batch_clauses; the data of experiments/cifar10_fuzzy)."""
+    import os
+    os.environ.setdefault("CBC_CACHE", str(CACHE))
+    path = PROG.parent / "cifar10_batch_clauses" / "code" / "common.py"
+    spec = importlib.util.spec_from_file_location("cbc_common", path)
+    ref = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ref)
+    d = ref.load_data("therm3")
+    return {k: (d[k].reshape(len(d[k]), -1) if k.startswith("x") else d[k]) for k in ("x_train", "y_train", "x_val", "y_val", "x_test", "y_test")}
+
+
 def load(name, val=False):
     if name == "xor":
         xtr, ytr = make_noisy_xor(10000, n_features=12, noise=0.4, seed=0)
@@ -44,6 +82,11 @@ def load(name, val=False):
         d = dict(x_train=xtr.numpy(), y_train=ytr.numpy(), x_test=xte.numpy(), y_test=yte.numpy())
     elif name == "mnist":
         d = _mnist()
+    elif name == "fmnist":
+        d = _fmnist()
+    elif name == "cifar10":                              # always with its own validation split
+        d = _cifar10()
+        return {k: (v.astype(bool) if k.startswith("x") else v.astype(np.int64)) for k, v in d.items()}
     else:
         raise KeyError(name)
     d = {k: (v.astype(bool) if k.startswith("x") else v.astype(np.int64)) for k, v in d.items()}
@@ -55,6 +98,11 @@ def load(name, val=False):
 
 
 if __name__ == "__main__":
-    for n in ("xor", "parity", "mnist"):
+    for n in ("xor", "parity", "mnist", "fmnist"):
         d = load(n)
         print(n, d["x_train"].shape, d["x_test"].shape, "classes", int(d["y_train"].max()) + 1)
+    try:
+        d = load("cifar10")
+        print("cifar10", d["x_train"].shape, d["x_val"].shape, d["x_test"].shape)
+    except SystemExit as e:
+        print("cifar10 not prepared yet:", e)

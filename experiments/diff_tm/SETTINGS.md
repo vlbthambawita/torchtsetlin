@@ -4,6 +4,8 @@ Every run: `DiffTM` (code/difftm.py), Adam, cross-entropy on the class sums, no 
 
 | Data | Clauses per class | Epochs | Batch | Base learning rate | Base sparsity penalty |
 |---|---|---|---|---|---|
+| fmnist | 200 | 60 | 128 | 0.01 | 0.0001 |
+| cifar10 | 2000 | 60 | 128 | 0.01 | 0.0001 |
 | xor | 20 | 60 | 100 | 0.05 | 0.001 |
 | parity | 40 | 100 | 100 | 0.05 | 0.001 |
 | mnist | 200 | 30 | 128 | 0.01 | 0.0001 |
@@ -19,7 +21,16 @@ Gate (plan section 7): at least one function within 1 pp of the standard machine
 
 Flat MNIST, full training set, seeds [0, 1, 2] per function at its chosen sweep setting, test accuracy. Not chosen yet.
 
+## d2: against the automata, flat inputs
+
+The functions of the d1 choice whose thresholded validation accuracy is within 1 pp of 93.37 % (at most 2, best first), at their d1 setting. Not chosen yet.
+
+- MNIST and Fashion-MNIST, [20, 200, 2000] clauses per class, seeds [0, 1, 2], 60 epochs, test accuracy of the thresholded model at the last epoch.
+- References trained here on the same arrays, 100 epochs at batch 50: `TsetlinMachine` ({20: {'T': 10, 's': 10.0}, 200: {'T': 25, 's': 10.0}, 2000: {'T': 50, 's': 10.0}}) and `FuzzyTsetlinMachine` ({20: {'T': 16, 's': 800.0, 'L': 150, 'LF': 75}, 200: {'T': 28, 's': 200.0, 'L': 16, 'LF': 8}, 2000: {'T': 64, 's': 400.0, 'L': 12, 'LF': 4}}).
+- Flat CIFAR-10 (3-level colour thermometer), [2000, 4000] clauses per class, seed 0, 60 epochs: test accuracy of the thresholded model at its best validation epoch. References: the runs of `experiments/cifar10_fuzzy` (`results/reference.json`).
+
 | Phase | Runs |
 |---|---|
 | d1 | 114 |
 | d1b | 0 |
+| d2 | 0 |

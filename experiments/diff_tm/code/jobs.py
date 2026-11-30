@@ -6,9 +6,12 @@ Phases (plan: torchtsetlin_plans/experiments/diff_tm/PLAN.md, section 6)
           (3 seeds), and a sweep on flat MNIST with 5 000 training images held out (seed 0)
     d1b   flat MNIST, full training set, 3 seeds per clause function at the sweep setting with
           the best *thresholded* validation accuracy (``python code/report.py --choose``)
-D2 and later are defined after the D1 gate.
+    d2    the functions that pass the D1 gate against TsetlinMachine and FuzzyTsetlinMachine on flat
+          MNIST, Fashion-MNIST (20 / 200 / 2 000 clauses per class, 3 seeds) and CIFAR-10 (seed 0)
+D3 and later are defined after d2.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -18,7 +21,9 @@ CHOICE = PROG / "results" / "choice_d1.json"
 SEEDS = (0, 1, 2)
 FUNCTIONS = ("smooth", "linear", "ste", "graft")
 # dataset -> clauses per class, epochs, batch, base learning rate, base sparsity penalty
-DATA = {"xor": dict(clauses=20, epochs=60, batch=100, lr=0.05, lam=1e-3),
+DATA = {"fmnist": dict(clauses=200, epochs=60, batch=128, lr=0.01, lam=1e-4),
+        "cifar10": dict(clauses=2000, epochs=60, batch=128, lr=0.01, lam=1e-4),
+        "xor": dict(clauses=20, epochs=60, batch=100, lr=0.05, lam=1e-3),
         "parity": dict(clauses=40, epochs=100, batch=100, lr=0.05, lam=1e-3),
         "mnist": dict(clauses=200, epochs=30, batch=128, lr=0.01, lam=1e-4)}
 SWEEP = dict(lr=(0.003, 0.01, 0.03), t=(1.0, 0.5), lam=(0.0, 1e-4, 1e-3))      # flat MNIST, seed 0, per function
@@ -27,12 +32,21 @@ LINEAR_LF = (1, 8)          # the linear clause: the ordinary clause and a fuzzy
 MNIST_REFERENCE = 93.37
 
 
+if os.environ.get("DTM_TINY") == "1":        # a dry run of the whole chain in minutes (tests of run_session.sh only)
+    SEEDS = (0,)
+    DATA = {k: dict(v, epochs=2, clauses=min(v["clauses"], 20)) for k, v in DATA.items()}
+    SWEEP = dict(lr=(0.01,), t=(1.0,), lam=(1e-4,))
+    MNIST_REFERENCE = 0.0
+TINY = os.environ.get("DTM_TINY") == "1"
+
+
 def job(phase, ds, fn, seed, val=False, LF=1, t=1.0, **over):
     b = dict(DATA[ds], **over)
     tag = (f"{ds}_{fn}" + (f"{LF}" if fn == "linear" else "") + f"_c{b['clauses']}_lr{b['lr']:g}_t{t:g}_lam{b['lam']:g}"
            + ("_val" if val else "") + f"_s{seed}")
-    return dict(tag=tag, phase=phase, dataset=ds, clause=fn, seed=seed, val=val, LF=LF, t=t, loss="ce", tau=1.0,
-                ste_backward="identity", and_backward="exp", clause_weights=False, optimizer="adam", **b)
+    j = dict(tag=tag, phase=phase, model="diff", dataset=ds, clause=fn, seed=seed, val=val, LF=LF, t=t, loss="ce", tau=1.0,
+             ste_backward="identity", and_backward="exp", clause_weights=False, optimizer="adam", **b)
+    return dict(j, subset=3000) if TINY else j
 
 
 def variants():
@@ -65,13 +79,65 @@ def d1b():
             for c in ch["settings"] for s in SEEDS]
 
 
+# ---------------------------------------------------------------------------- D2: against the automata, flat
+D2_CLAUSES = (20, 200, 2000)
+D2_EPOCHS = 60
+GATE_MARGIN = 1.0                 # a function goes on to d2 if its thresholded validation accuracy is within this of the reference
+D2_MAX_FUNCTIONS = 2
+# Automata references trained in this harness on the same arrays (settings of experiments/fuzzy_tm):
+TM_SET = {20: dict(T=10, s=10.0), 200: dict(T=25, s=10.0), 2000: dict(T=50, s=10.0)}
+FUZZY_SET = {20: dict(T=16, s=800.0, L=150, LF=75), 200: dict(T=28, s=200.0, L=16, LF=8), 2000: dict(T=64, s=400.0, L=12, LF=4)}
+REF_EPOCHS, REF_BATCH = 100, 50
+CIFAR_CLAUSES = (2000, 4000)      # flat CIFAR-10; the automata references are the runs of experiments/cifar10_fuzzy
+
+
+if TINY:
+    D2_CLAUSES, D2_EPOCHS, REF_EPOCHS, CIFAR_CLAUSES = (20,), 2, 2, (20,)
+
+
+def passed():
+    """The functions of the d1 choice that pass the gate, best first, at most two."""
+    ch = choice()
+    if ch is None:
+        return []
+    ok = [c for c in ch["settings"] if c["val_hard_acc"] >= MNIST_REFERENCE - GATE_MARGIN]
+    return sorted(ok, key=lambda c: -c["val_hard_acc"])[:D2_MAX_FUNCTIONS]
+
+
+def ref_job(model, ds, clauses, seed):
+    p = TM_SET[clauses] if model == "tm" else FUZZY_SET[clauses]
+    j = dict(tag=f"ref_{model}_{ds}_c{clauses}_s{seed}", phase="d2", model=model, dataset=ds, clauses=clauses, seed=seed,
+             val=False, epochs=REF_EPOCHS, batch=REF_BATCH, clause=model, **p)
+    return dict(j, subset=3000) if TINY else j
+
+
+def d2():
+    fns = passed()
+    out = []
+    for ds in ("mnist", "fmnist"):
+        for n in D2_CLAUSES:
+            for s in SEEDS:
+                out += [job("d2", ds, c["clause"], s, LF=c["LF"], t=c["t"], lr=c["lr"], lam=c["lam"], clauses=n,
+                            epochs=D2_EPOCHS, **DATA_D2) for c in fns]
+                out += [ref_job("tm", ds, n, s), ref_job("fuzzy", ds, n, s)]
+    for n in CIFAR_CLAUSES:
+        out += [job("d2", "cifar10", c["clause"], 0, val=True, LF=c["LF"], t=c["t"], lr=c["lr"], lam=c["lam"], clauses=n,
+                    epochs=D2_EPOCHS, **DATA_D2) for c in fns]
+    return out if fns else []
+
+
+DATA_D2 = dict(batch=128)
+
+
 def smoke():
     out = [job("smoke", "xor", fn, 0, epochs=3) for fn in FUNCTIONS]
     out += [job("smoke", "mnist", fn, 0, val=True, LF=lf, epochs=1) for fn, lf in variants()]
+    out += [job("smoke", "fmnist", "ste", 0, epochs=1), job("smoke", "cifar10", "ste", 0, val=True, epochs=2, clauses=20),
+            dict(ref_job("tm", "mnist", 20, 0), phase="smoke", epochs=2), dict(ref_job("fuzzy", "fmnist", 20, 0), phase="smoke", epochs=2)]
     return [dict(j, tag="smoke_" + j["tag"], subset=4000) for j in out]
 
 
-PHASES = dict(d1=d1, d1b=d1b, smoke=smoke)
+PHASES = dict(d1=d1, d1b=d1b, d2=d2, smoke=smoke)
 
 
 def jobs(phase):
@@ -94,7 +160,17 @@ def table():
           f"({MNIST_REFERENCE} %, `experiments/fuzzy_tm`) after thresholding, with a threshold gap of at most 2 pp, and Noisy XOR solved.", "",
           "## d1b", "", "Flat MNIST, full training set, seeds " + str(list(SEEDS)) + " per function at its chosen sweep setting, test accuracy. "
           + ("Not chosen yet." if choice() is None else f"Chosen: {choice()['settings']}"), "",
-          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b")]
+          "## d2: against the automata, flat inputs", "",
+          f"The functions of the d1 choice whose thresholded validation accuracy is within {GATE_MARGIN:g} pp of {MNIST_REFERENCE} % "
+          f"(at most {D2_MAX_FUNCTIONS}, best first), at their d1 setting. " + ("Not chosen yet." if choice() is None else f"Passed: {[c['clause'] + (str(c['LF']) if c['clause'] == 'linear' else '') for c in passed()]}"), "",
+          f"- MNIST and Fashion-MNIST, {list(D2_CLAUSES)} clauses per class, seeds {list(SEEDS)}, {D2_EPOCHS} epochs, test accuracy of the "
+          "thresholded model at the last epoch.",
+          f"- References trained here on the same arrays, {REF_EPOCHS} epochs at batch {REF_BATCH}: `TsetlinMachine` ({TM_SET}) and "
+          f"`FuzzyTsetlinMachine` ({FUZZY_SET}).",
+          f"- Flat CIFAR-10 (3-level colour thermometer), {list(CIFAR_CLAUSES)} clauses per class, seed 0, {D2_EPOCHS} epochs: test accuracy "
+          "of the thresholded model at its best validation epoch. References: the runs of `experiments/cifar10_fuzzy` "
+          "(`results/reference.json`).", "",
+          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b", "d2")]
     return "\n".join(L) + "\n"
 
 

@@ -28,6 +28,41 @@ def name(fn, lf):
     return f"{fn}, tolerance {lf}" if fn == "linear" else fn
 
 
+def d2_tables():
+    L = ["## D2. Against the automata, flat MNIST and Fashion-MNIST (test accuracy at the last epoch)", "",
+         "Differentiable rows: the thresholded model. References: trained in this harness on the same arrays.", "",
+         "| Data | Clauses per class | Model | Accuracy | Soft accuracy | Literals per clause | Train s/epoch |", "|" + "---|" * 7]
+    g = defaultdict(list)
+    for j in J.jobs("d2"):
+        r = rec(j["tag"])
+        if r is not None:
+            label = {"tm": "TsetlinMachine", "fuzzy": "FuzzyTsetlinMachine"}.get(j["model"]) or "differentiable, " + name(j["clause"], j["LF"])
+            g[(j["dataset"], j["clauses"], label)].append(r)
+    key = lambda ds: "test_hard_acc_at_best" if ds == "cifar10" else "hard_acc"  # noqa: E731
+    for ds in ("mnist", "fmnist"):
+        for n in J.D2_CLAUSES:
+            for (d_, n_, label), rs in sorted(g.items()):
+                if (d_, n_) == (ds, n):
+                    soft = "" if "Machine" in label else ms([r["soft_acc"] for r in rs])
+                    L.append(f"| {ds} | {n} | {label} | {ms([r[key(ds)] for r in rs])} | {soft} | "
+                             f"{ms([r['mean_clause_len'] for r in rs], 1)} | {ms([r['train_s_per_epoch_mean'] for r in rs], 1)} |")
+    L += ["", "## D2. Flat CIFAR-10 (thresholded test accuracy at the best validation epoch, seed 0)", ""]
+    try:
+        ref = json.loads((J.PROG / "results" / "reference.json").read_text())["cifar10_flat"]
+        L += ["Automata in W&B `TM_CIFAR` (`results/reference.json`): " + "; ".join(
+            f"{'TsetlinMachine' if k == 'tm' else 'FuzzyTsetlinMachine'} " + ", ".join(f"{n} clauses per class {v['test_acc_at_best']:.2f} %" for n, v in sorted(d.items(), key=lambda t: int(t[0])))
+            for k, d in ref.items()) + ".", ""]
+    except FileNotFoundError:
+        pass
+    L += ["| Clauses per class | Model | Accuracy | Best validation | Soft test accuracy (last) | Literals per clause | Train s/epoch |", "|" + "---|" * 7]
+    for (d_, n_, label), rs in sorted(g.items()):
+        if d_ == "cifar10":
+            r = rs[0]
+            L.append(f"| {n_} | {label} | {r['test_hard_acc_at_best']:.2f} | {r['best_val_hard_acc']:.2f} | {r['test_soft_acc']:.2f} | "
+                     f"{r['mean_clause_len']:.1f} | {r['train_s_per_epoch_mean']:.1f} |")
+    return L
+
+
 def main():
     n = len(list(J.RESULTS.glob("*.json")))
     L = ["# Differentiable Tsetlin machine prototype", "",
@@ -77,6 +112,7 @@ def main():
                  f"{ms([r['train_s_per_epoch_mean'] for r in rs], 1)} |")
     if not g:
         L.append("| | | | | | | not run |")
+    L += [""] + d2_tables()
     (J.PROG / "REPORT.md").write_text("\n".join(L) + "\n")
     print(f"REPORT.md written from {n} records")
     if "--choose" in sys.argv:

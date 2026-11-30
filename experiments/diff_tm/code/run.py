@@ -57,7 +57,7 @@ def tracker(job, config):
         (PROG / ".cache").mkdir(exist_ok=True)
         run = wandb.init(entity=os.environ.get("DTM_WANDB_ENTITY", "simulamet_mlc"),
                          project=os.environ.get("DTM_WANDB_PROJECT", "TM_DIFF"), id=f"dtm-{job['tag']}", name=job["tag"],
-                         group=job["phase"], job_type=job["phase"], tags=[job["clause"], job["dataset"], f"c{job['clauses']}"],
+                         group=job["phase"], job_type=job["phase"], tags=[job["clause"], job["dataset"], f"c{job['clauses']}", job.get("model", "diff")],
                          config=config, resume="allow", dir=str(PROG / ".cache"),
                          settings=wandb.Settings(init_timeout=180, console="off"))
         run.define_metric("epoch")
@@ -87,13 +87,76 @@ def evaluate(model, x, y, batch=2000):
                 frac_dead_clauses=float((~fired & ~empty).float().mean()))      # not empty, yet never match
 
 
+def train_reference(job, dev, out):
+    """An automata reference (TsetlinMachine or FuzzyTsetlinMachine) on the same arrays: batched
+    update() calls, test accuracy after every epoch, the last epoch reported."""
+    d = D.load(job["dataset"])
+    n = job.get("subset")
+    t = lambda k: torch.as_tensor(d[k][:n] if n else d[k]).to(dev)  # noqa: E731
+    xtr, ytr, xte, yte = t("x_train"), t("y_train"), t("x_test"), t("y_test")
+    K = int(max(d["y_train"].max(), d["y_test"].max())) + 1
+    torch.manual_seed(job["seed"])
+    if job["model"] == "tm":
+        model = tt.TsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"]).to(dev)
+    else:
+        model = tt.FuzzyTsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"],
+                                       max_failed_literals=job["LF"], max_included_literals=job["L"]).to(dev)
+    gen = torch.Generator().manual_seed(job["seed"])
+    hp = dict({k: v for k, v in job.items() if k not in ("tag", "phase")}, n_features=int(xtr.shape[1]), n_classes=K,
+              clauses_total=model.n_clauses_total, n_train=len(ytr), eval_split="test", exported_class=type(model).__name__)
+    rec = dict(tag=job["tag"], phase=job["phase"], hp=hp, env=environment(dev), argv=sys.argv, status="running", curve=[],
+               started=time.strftime("%Y-%m-%dT%H:%M:%S"))
+    wb = tracker(job, dict(hp, env=rec["env"]))
+    for epoch in range(1, job["epochs"] + 1):
+        model.train()
+        t0 = time.time()
+        perm = torch.randperm(len(ytr), generator=gen).to(dev)
+        for i in range(0, len(ytr), job["batch"]):
+            idx = perm[i:i + job["batch"]]
+            model.update(xtr[idx], ytr[idx])
+        if dev.type == "cuda":
+            torch.cuda.synchronize(dev)
+        train_s = time.time() - t0
+        model.eval()
+        with torch.no_grad():
+            acc = 100 * sum(int((model.predict(xte[i:i + 2000]) == yte[i:i + 2000]).sum()) for i in range(0, len(yte), 2000)) / len(yte)
+        length = model.include_count.float()
+        row = dict(epoch=epoch, hard_acc=acc, soft_acc=acc, gap=0.0, mean_clause_len=float(length.mean()),
+                   max_clause_len=float(length.max()), frac_empty_clauses=float((length == 0).float().mean()), train_s=train_s)
+        rec["curve"].append(row)
+        if wb is not None:
+            try:
+                wb.log(row)
+            except Exception as e:
+                print(f"[wandb] log failed: {e}", flush=True)
+                wb = None
+        if epoch % 10 == 0 or epoch == job["epochs"]:
+            print(f"[{job['tag']}] epoch {epoch:3d} test {acc:6.2f} | len {row['mean_clause_len']:.1f} | {train_s:.1f}s", flush=True)
+        if STOP.exists():
+            raise KeyboardInterrupt
+    last = rec["curve"][-1]
+    rec.update(status="done", finished=time.strftime("%Y-%m-%dT%H:%M:%S"), hard_acc=last["hard_acc"], soft_acc=last["soft_acc"],
+               gap=0.0, mean_clause_len=last["mean_clause_len"], frac_empty_clauses=last["frac_empty_clauses"],
+               train_s_per_epoch_mean=float(np.mean([r["train_s"] for r in rec["curve"]])))
+    write(rec, out)
+    if wb is not None:
+        try:
+            wb.summary.update({k: v for k, v in rec.items() if k not in ("curve", "hp", "env", "argv")})
+            wb.finish()
+        except Exception as e:
+            print(f"[wandb] finish failed: {e}", flush=True)
+
+
 def train(job, dev, out):
+    if job.get("model", "diff") != "diff":
+        return train_reference(job, dev, out)
     d = D.load(job["dataset"], val=job["val"])
     n = job.get("subset")
     t = lambda k: torch.as_tensor(d[k][:n] if n else d[k]).to(dev)  # noqa: E731
     xtr, ytr = t("x_train"), t("y_train")
     split = "val" if job["val"] else "test"
     xev, yev = t(f"x_{split}"), t(f"y_{split}")
+    xte, yte = t("x_test"), t("y_test")
     K = int(max(d["y_train"].max(), d["y_test"].max())) + 1
     torch.manual_seed(job["seed"])
     model = DiffTM(xtr.shape[1], K, job["clauses"], clause=job["clause"], max_failed_literals=job["LF"],
@@ -132,6 +195,9 @@ def train(job, dev, out):
         train_s = time.time() - t0
         row = dict(epoch=epoch, loss=float(loss_sum) / n_tr, train_acc_running=100 * float(correct) / n_tr, train_s=train_s,
                    **evaluate(model, xev, yev))
+        if split == "val":                                       # the test set every epoch, read only at the best validation epoch
+            te = evaluate(model, xte, yte)
+            row.update(test_hard_acc=te["hard_acc"], test_soft_acc=te["soft_acc"])
         if not np.isfinite(row["loss"]):
             raise RuntimeError(f"the loss is not finite at epoch {epoch}")
         rec["curve"].append(row)
@@ -152,9 +218,10 @@ def train(job, dev, out):
                best_hard_acc_log_only=max(r["hard_acc"] for r in rec["curve"]),
                **{k: last[k] for k in ("soft_acc", "hard_acc", "gap", "mean_clause_len", "max_clause_len",
                                        "frac_empty_clauses", "frac_dead_clauses", "loss")})
-    if split == "val":                                           # the test set, once, for the record
-        test = evaluate(model, t("x_test"), t("y_test"))
-        rec.update(test_soft_acc=test["soft_acc"], test_hard_acc=test["hard_acc"])
+    if split == "val":
+        best = max(rec["curve"], key=lambda r: r["hard_acc"])     # the first epoch with the best thresholded validation accuracy
+        rec.update(test_soft_acc=last["test_soft_acc"], test_hard_acc=last["test_hard_acc"], best_epoch=best["epoch"],
+                   best_val_hard_acc=best["hard_acc"], test_hard_acc_at_best=best["test_hard_acc"])
     write(rec, out)
     if wb is not None:
         try:
@@ -193,8 +260,9 @@ def main():
     out_dir = PROG / "results" / ("smoke" if a.phase == "smoke" else "runs")
     out_dir.mkdir(parents=True, exist_ok=True)
     todo = [j for j in J.jobs(a.phase) if a.only in j["tag"]]
-    if a.phase == "d1b" and not todo:
-        sys.exit("d1b needs results/choice_d1.json: run  python code/report.py --choose  after d1")
+    if a.phase in ("d1b", "d2") and not J.jobs(a.phase):
+        sys.exit(f"{a.phase} has no runs: it needs results/choice_d1.json (python code/report.py --choose after d1)"
+                 + (", and at least one function that passes the gate" if a.phase == "d2" else ""))
     done = failed = 0
     for k, job in enumerate(todo, 1):
         if STOP.exists():

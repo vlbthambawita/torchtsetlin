@@ -34,27 +34,47 @@ or the Tsetlin margin as a loss. A penalty on the expected clause length keeps c
   substitute; `graft` has the smooth clause's gradient.
 - Every function learns Noisy XOR and keeps it after thresholding (the grafted one less reliably).
 
-## Phases built so far (`SETTINGS.md`, generated)
+## Phases (`SETTINGS.md`, generated)
 
 | Phase | Runs | What |
 |---|---|---|
 | `d1` | 114 | Noisy XOR and parity at the base setting (4 functions, 3 seeds); flat MNIST at 200 clauses per class with 5 000 images held out: every function at 3 learning rates x 2 temperatures x 3 sparsity penalties, seed 0 |
 | `d1b` | 15 | Flat MNIST, full training set, 3 seeds per function at the sweep setting with the best thresholded validation accuracy (`python code/report.py --choose`) |
+| `d2` | up to 76 | The functions that pass the gate (at most two) against the automata, flat inputs. MNIST and Fashion-MNIST at 20 / 200 / 2 000 clauses per class, 3 seeds, with `TsetlinMachine` and `FuzzyTsetlinMachine` trained here on the same arrays. CIFAR-10 (3-level colour thermometer) at 2 000 and 4 000 clauses per class, seed 0, against the runs of `experiments/cifar10_fuzzy` (`results/reference.json`) |
 
-Gate after D1 (plan, section 7): at least one function within 1 pp of the standard machine at the same size
-(93.37 %, `experiments/fuzzy_tm`) after thresholding, with a gap of at most 2 pp, and Noisy XOR solved. D2 and
-later phases are defined after it.
+Gate after D1 (plan, section 7): a function goes on to `d2` if its thresholded validation accuracy on MNIST is
+within 1 pp of the standard machine at the same size (93.37 %, `experiments/fuzzy_tm`). If none does, `d2`
+has no runs and the programme ends with the D1 report. D3 and later phases are defined after `d2`.
 
-## Run it
+## Run it on the A100 server: four tmux sessions, one GPU each
 
 ```bash
+git pull
 cd experiments/diff_tm
-./setup.sh                        # environment, MNIST, the 49 checks, smoke run
-./run.sh d1 4                     # four runners on the GPU this shell sees
-python code/report.py --choose    # when d1 is done: REPORT.md and the settings of d1b
-./run.sh d1b 2
-./status.sh
+./setup.sh               # once, in any session: environment, data, the 49 checks, smoke run
 ```
+
+Then the same command in each of the four tmux sessions:
+
+```bash
+./run_session.sh         # 4 runners on this session's GPU; ./run_session.sh 2 for fewer
+```
+
+Every session works through the same list in order: `d1`, the choice of the settings (made once, by
+whichever session gets there first), `d1b`, then `d2` (the CIFAR-10 runs last, one per GPU: about 22 GiB
+at 4 000 clauses per class). Lock files keep two runners off one run, and a session waits while runs of
+the current phase are still in progress elsewhere. The script stays in the foreground and prints one line per
+phase; detach from tmux as usual. It is safe to restart: finished runs are skipped. `./stop.sh` stops all
+sessions after their current epoch. `./status.sh` and `python code/report.py` work at any time.
+
+Single phases by hand: `./run.sh d1 4`, `python code/report.py --choose`, `./run.sh d1b 4`, `./run.sh d2 4`.
+
+Expected time on the 3090 (not a result): about 0.5 s per MNIST epoch at 200 clauses per class; flat CIFAR-10
+32 s per epoch at 2 000 clauses per class (11 GiB) and 65 s at 4 000 (22 GiB). The automata references at
+2 000 clauses per class and the CIFAR-10 runs are the longest part.
+
+`DTM_TINY=1 DTM_WANDB=0 ./run_session.sh 2` runs the whole chain on tiny settings in about a minute (a test of
+the script, not an experiment; use it in a copy of the folder, because it writes records).
 
 W&B: project `TM_DIFF` (entity `simulamet_mlc`, `https://api.forge.coreweave.com`), group = phase. Per epoch:
 `hard_acc`, `soft_acc`, `gap`, `mean_clause_len`, `frac_empty_clauses`, `frac_dead_clauses`, `loss`,
@@ -73,5 +93,5 @@ About 0.5 s per epoch. The whole of `d1` is roughly half an hour on one GPU.
 
 ## State
 
-D0 done on 2026-11-30: prototype, export, checks, harness, settings table, smoke run. No measured runs: the
-settings in `SETTINGS.md` are to be confirmed first (rule C3 of the plan).
+D0 done on 2026-11-30: prototype, export, checks, harness (phases `d1`, `d1b`, `d2`), the session script for
+four tmux sessions, settings table, smoke run and a dry run of the whole chain. No measured runs.
