@@ -6,7 +6,7 @@ python - <<'PY'
 import json, sys
 sys.path.insert(0, "code")
 import jobs as J
-for ph in ("price", "e1", "e2"):
+for ph in ("price", "e1", "e2", "c1", "c2"):
     js = J.jobs(ph); st = {"done": 0, "running": 0, "oom": 0}
     for j in js:
         try:
@@ -15,7 +15,8 @@ for ph in ("price", "e1", "e2"):
         except FileNotFoundError:
             pass
     print(f"{ph}: {st['done']} of {len(js)} done, {st['running']} started and not finished, {st['oom']} out of memory")
-print("fuzzy setting of e2:", J.choice())
+print("fuzzy setting of e2 and c1:", J.choice())
+print("arm of c2:", J.choice_cifar())
 PY
 if [ -f logs/runners.pid ]; then
   while read -r pid log; do

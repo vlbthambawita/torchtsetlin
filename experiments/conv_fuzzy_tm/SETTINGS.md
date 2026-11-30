@@ -27,8 +27,33 @@ Seeds: [0, 1, 2]. Fuzzy starting point: T = 6.5 clauses^0.3, s 50, tolerance (LF
 | cifar10 | 2000 | 64 | weighted, T 3000, s 5, budget 32 | 1 |
 | cifar10 | 8000 | 96 | weighted, T 12000, s 5, budget 32 | 1 |
 
+## c1 and c2: CIFAR-10, aiming at the best result
+
+c1: one change at a time from the e1 setting at 2000 clauses per class, seed 0, the reference's stopping rule. Validation accuracy decides (`python code/report.py --choose-cifar`).
+
+| Arm | Run |
+|---|---|
+| base | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_s0` |
+| T x2 | `fz_cifar10_c2000_T128_s50_LF4_L32_uniform_s0` |
+| T x4 | `fz_cifar10_c2000_T256_s50_LF4_L32_uniform_s0` |
+| T x8 | `fz_cifar10_c2000_T512_s50_LF4_L32_uniform_s0` |
+| s 200 | `fz_cifar10_c2000_T64_s200_LF4_L32_uniform_s0` |
+| s 10 | `fz_cifar10_c2000_T64_s10_LF4_L32_uniform_s0` |
+| tolerance 8 | `fz_cifar10_c2000_T64_s50_LF8_L32_uniform_s0` |
+| tolerance 2, limit 16 | `fz_cifar10_c2000_T64_s50_LF2_L16_uniform_s0` |
+| tolerance 8, limit 64 | `fz_cifar10_c2000_T64_s50_LF8_L64_uniform_s0` |
+| patch rule best | `fz_cifar10_c2000_T64_s50_LF4_L32_best_s0` |
+| clause dropout 0.25 | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_dc0.25_s0` |
+| one negative class | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_neg1_s0` |
+| clause weights, T x8 | `fz_cifar10_c2000_T512_s50_LF4_L32_uniform_w_s0` |
+
+c2: the chosen arm at [8000, 16000, 32000] clauses per class, with and without clause dropout 0.25, stopping rule patience 40, min_epochs 40, max_epochs 600, time_cap_h 96.0. Not chosen yet.
+
+
 | Phase | Runs |
 |---|---|
 | price | 8 |
 | e1 | 58 |
 | e2 | 42 |
+| c1 | 13 |
+| c2 | 0 |

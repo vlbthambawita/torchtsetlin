@@ -36,13 +36,18 @@ def fuzzy_T(clauses):
     return round(6.5 * clauses ** 0.3)        # 16, 32, 64 at 20, 200, 2 000: close to Tsetlin.jl's 16, 28, 64
 
 
-def fuzzy(phase, ds, clauses, seed, rule="uniform", weights=False, val=False, **over):
-    p = dict(BASE, T=fuzzy_T(clauses), **over)
+def fuzzy(phase, ds, clauses, seed, rule="uniform", weights=False, val=False, T_mult=1.0, drop=0.0, negatives="all",
+          early=None, ckpt_every=10, **over):
+    p = dict(BASE, T=round(T_mult * fuzzy_T(clauses)), **over)
     kw = CIFAR_KW if ds == "cifar10" else IMG_KW
     tag = (f"fz_{ds}_c{clauses}_T{p['T']}_s{p['s']:g}_LF{p['LF']}_L{p['L']}_{rule}" + ("_w" if weights else "")
-           + ("_val" if val and ds != "cifar10" else "") + f"_s{seed}")
-    return dict(tag=tag, phase=phase, model="fuzzy", dataset=ds, clauses=clauses, seed=seed, rule=rule, weights=weights,
-                val=val or ds == "cifar10", **p, **kw)
+           + (f"_dc{drop:g}" if drop else "") + ("_neg1" if negatives == "one" else "")
+           + ("_long" if early else "") + ("_val" if val and ds != "cifar10" else "") + f"_s{seed}")
+    j = dict(tag=tag, phase=phase, model="fuzzy", dataset=ds, clauses=clauses, seed=seed, rule=rule, weights=weights,
+             val=val or ds == "cifar10", drop=drop, negatives=negatives, ckpt_every=ckpt_every, T_mult=T_mult, **p, **kw)
+    if early:
+        j["early"] = early
+    return j
 
 
 def conv(phase, ds, clauses, seed):
@@ -90,6 +95,53 @@ def e2():
     return out
 
 
+# ---------------------------------------------------------------------------- CIFAR-10, best result
+CHOICE_CIFAR = PROG / "results" / "choice_cifar.json"
+C1_CLAUSES = 2000
+C2_CLAUSES = (8000, 16000, 32000)
+LONG = dict(patience=40, min_epochs=40, max_epochs=600, time_cap_h=96.0)     # c2: longer than the reference's rule
+
+
+def c1_arms():
+    """One change at a time from the setting e1 chose, at 2 000 clauses per class. T is the least
+    known value on CIFAR-10 (the ordinary ConvTM uses 1.5 x clauses), hence three of them."""
+    ch = choice()
+    base = dict(rule=ch["rule"], s=ch["s"], LF=ch["LF"], L=ch["L"])
+    other = "best" if ch["rule"] != "best" else "uniform"
+    return [("base", base), ("T x2", dict(base, T_mult=2.0)), ("T x4", dict(base, T_mult=4.0)),
+            ("T x8", dict(base, T_mult=8.0)), ("s 200", dict(base, s=200.0)), ("s 10", dict(base, s=10.0)),
+            ("tolerance 8", dict(base, LF=8)), ("tolerance 2, limit 16", dict(base, LF=2, L=16)),
+            ("tolerance 8, limit 64", dict(base, LF=8, L=64)), (f"patch rule {other}", dict(base, rule=other)),
+            ("clause dropout 0.25", dict(base, drop=0.25)), ("one negative class", dict(base, negatives="one")),
+            ("clause weights, T x8", dict(base, weights=True, T_mult=8.0))]
+
+
+def c1():
+    return [dict(fuzzy("c1", "cifar10", C1_CLAUSES, 0, **kw), arm=name) for name, kw in c1_arms()]
+
+
+def choice_cifar():
+    """The c1 arm with the best validation accuracy (``python code/report.py --choose-cifar``)."""
+    try:
+        return json.loads(CHOICE_CIFAR.read_text())
+    except FileNotFoundError:
+        return None
+
+
+def c2():
+    """The chosen c1 setting at 8 000, 16 000 and 32 000 clauses per class with a longer stopping
+    rule, each also with clause dropout 0.25 (the ordinary ConvTM's best runs use it)."""
+    ch = choice_cifar()
+    if ch is None:
+        return []
+    kw = {k: ch[k] for k in ("rule", "s", "LF", "L", "T_mult", "weights", "negatives")}
+    out = []
+    for c in C2_CLAUSES:
+        for drop in sorted({ch["drop"], 0.25}):
+            out.append(fuzzy("c2", "cifar10", c, 0, drop=drop, early=LONG, ckpt_every=2, **kw))
+    return out
+
+
 def price():
     ch = choice()
     kw = dict(rule=ch["rule"], s=ch["s"], LF=ch["LF"], L=ch["L"])
@@ -102,12 +154,14 @@ def price():
 def smoke():
     out = [fuzzy("smoke", "mnist", 20, 0, rule=r, val=True) for r in RULES]
     out += [fuzzy("smoke", "fmnist", 20, 0, weights=True), conv("smoke", "mnist", 20, 0),
-            fuzzy("smoke", "cifar10", 20, 0), conv("smoke", "cifar10", 20, 0)]
+            fuzzy("smoke", "cifar10", 20, 0), conv("smoke", "cifar10", 20, 0),
+            fuzzy("smoke", "cifar10", 20, 0, drop=0.25, negatives="one", rule="best"),
+            fuzzy("smoke", "cifar10", 20, 0, weights=True, T_mult=8.0, s=200.0, LF=8, L=64)]
     return [dict(j, tag="smoke_" + j["tag"], subset=(640, 320, 320), epochs=2, early=dict(EARLY, min_epochs=2, max_epochs=2))
             for j in out]
 
 
-PHASES = dict(price=price, e1=e1, e2=e2, smoke=smoke)
+PHASES = dict(price=price, e1=e1, e2=e2, c1=c1, c2=c2, smoke=smoke)
 
 
 def jobs(phase):
@@ -133,7 +187,16 @@ def table():
         for c in cs:
             r = conv("e2", ds, c, 0)
             L.append(f"| {ds} | {c} | {fuzzy_T(c)} | weighted, T {r['T']}, s 5" + (", budget 32" if r["L"] else "") + f" | {n} |")
-    L += ["", "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("price", "e1", "e2")]
+    L += ["", "## c1 and c2: CIFAR-10, aiming at the best result", "",
+          f"c1: one change at a time from the e1 setting at {C1_CLAUSES} clauses per class, seed 0, the reference's "
+          "stopping rule. Validation accuracy decides (`python code/report.py --choose-cifar`).", "",
+          "| Arm | Run |", "|---|---|"] + [f"| {j['arm']} | `{j['tag']}` |" for j in c1()]
+    cc = choice_cifar()
+    L += ["", f"c2: the chosen arm at {list(C2_CLAUSES)} clauses per class, with and without clause dropout 0.25, "
+          "stopping rule " + ", ".join(f"{k} {v}" for k, v in LONG.items()) + ". "
+          + ("Not chosen yet." if cc is None else f"Chosen: {cc}"), ""]
+    L += [f"- `{j['tag']}`" for j in c2()]
+    L += ["", "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("price", "e1", "e2", "c1", "c2")]
     return "\n".join(L) + "\n"
 
 

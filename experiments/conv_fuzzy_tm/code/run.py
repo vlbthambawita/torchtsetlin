@@ -47,10 +47,14 @@ def build(job, shape):
     Z, H, W = shape
     P = ((H - job["patch"]) + 1) * ((W - job["patch"]) + 1)
     chunk = max(2 ** 27, 2 ** math.ceil(math.log2(1.1 * job["batch"] * P * (10 * job["clauses"] + 2 * (Z * job["patch"] ** 2 + 64)))))
+    # Very large models: bound the dense (chunk, P, C) outputs (2**33 float16 values are 16 GiB);
+    # a batch is then evaluated in two or more chunks and still committed once.
+    chunk = min(chunk, 2 ** int(os.environ.get("CFC_MAX_CHUNK_LOG2", "33")))
     kw = dict(patch_size=job["patch"], position_encoding=job["position"], input_shape=shape, max_chunk_elements=chunk)
     if job["model"] == "fuzzy":
         return ConvFuzzyTM(10, job["clauses"], job["T"], job["s"], max_failed_literals=job["LF"],
-                           max_included_literals=job["L"], patch_rule=job["rule"], clause_weights=job["weights"], **kw)
+                           max_included_literals=job["L"], patch_rule=job["rule"], clause_weights=job["weights"],
+                           drop_clause_p=job.get("drop", 0.0), negative_classes=job.get("negatives", "all"), **kw)
     return tt.ConvTsetlinMachine(10, job["clauses"], job["T"], job["s"], weighted=True, max_included_literals=job["L"], **kw)
 
 
@@ -211,7 +215,7 @@ def train(job, dev, out):
                 rec.update(best_epoch=best["epoch"], best_val_acc=b["val_acc"], test_acc_at_best=b["test_acc"],
                            val_acc_last=c[-1]["val_acc"])
         write(rec, out)
-        if not smoke and not stop and (epoch % 10 == 0 or STOP.exists()):
+        if not smoke and not stop and (epoch % job.get("ckpt_every", 10) == 0 or STOP.exists()):
             ckpt.parent.mkdir(parents=True, exist_ok=True)
             tmp = ckpt.with_suffix(".tmp")
             torch.save({"model": model.state_dict(), "rec": rec, "epoch": epoch}, tmp)
@@ -258,8 +262,12 @@ def main():
     out_dir = PROG / "results" / ("smoke" if a.phase == "smoke" else "runs")
     out_dir.mkdir(parents=True, exist_ok=True)
     todo = [j for j in J.jobs(a.phase) if a.only in j["tag"]]
-    if a.phase == "e2":
-        print(f"e2 uses the fuzzy setting {J.choice()}", flush=True)
+    if a.phase in ("e2", "c1"):
+        print(f"{a.phase} uses the fuzzy setting {J.choice()}", flush=True)
+    if a.phase == "c2":
+        if J.choice_cifar() is None:
+            sys.exit("c2 needs results/choice_cifar.json: run  python code/report.py --choose-cifar  after c1")
+        print(f"c2 uses the c1 arm {J.choice_cifar()}", flush=True)
     done = failed = 0
     for k, job in enumerate(todo, 1):
         if STOP.exists():

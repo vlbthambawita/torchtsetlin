@@ -61,6 +61,35 @@ python code/report.py
 Runners share a phase through lock files. `./stop.sh` stops after the current epoch; a restarted run
 continues from its checkpoint (every 10 epochs; not a bit-for-bit continuation).
 
+## Best result on CIFAR-10 (phases `c1` and `c2`, user request 2026-11-30)
+
+The target is the ordinary `ConvTsetlinMachine` at batch 32 in W&B `TM_CIFAR`
+(`results/reference_wandb.json`, written by `code/fetch_reference.py`): 63.64 % at 2 000 clauses per
+class, 70.38 % at 8 000, 72.32 % at 16 000, 73.25 % at 32 000 and 74.84 % at 64 000.
+
+| Phase | Runs | What |
+|---|---|---|
+| `c1` | 13 | Settings screen at 2 000 clauses per class, seed 0, the reference's stopping rule. One change at a time from the `e1` setting: `T` × 2, 4, 8 (the least known value on CIFAR-10), `s` 200 and 10, tolerance and literal limit, the other patch rule, clause dropout 0.25, one negative class, clause weights |
+| `c2` | 6 | The `c1` arm with the best validation accuracy at 8 000, 16 000 and 32 000 clauses per class, with and without clause dropout 0.25. Longer stopping rule: patience 40, at least 40 epochs, at most 600, time cap 96 h; a checkpoint every 2 epochs |
+
+```bash
+./run.sh c1 2                         # two runners per A100; repeat in other GPU sessions
+python code/report.py --choose-cifar  # when c1 is done: writes results/choice_cifar.json
+./run.sh c2 1                         # one runner per A100
+```
+
+- `c1` picks one arm. If several arms beat the base, their combination is not tested; that would be a
+  further phase.
+- Memory of the large `c2` runs is not measured. The dense patch outputs are bounded per chunk
+  (`CFC_MAX_CHUNK_LOG2`, default 33: about 16 GiB of them); a run that does not fit is recorded as `oom` and
+  the runner goes on. Lower the value (for example `CFC_MAX_CHUNK_LOG2=32`) and restart to trade speed for
+  memory.
+- Expected time on an A100, from the 3090's 38 s per epoch at 2 000 clauses per class and linear growth:
+  roughly 2, 4 and 8 minutes per epoch at 8 000, 16 000 and 32 000, so the largest runs take one to two days.
+- First look on the 3090 (4 epochs, validation accuracy, not a result): base 61.8 %, `T` × 4 64.7 %, clause
+  weights with `T` × 8 60.2 %; `ConvTsetlinMachine` at the same 2 000 clauses per class 58.0 % after the same
+  4 epochs (63.64 % when trained to the end).
+
 ## What to expect (RTX 3090, not results)
 
 Pilot, 3 epochs on a third of MNIST, 200 clauses per class: ConvTM 97.0 %, the prototype 96.6 to 98.2 %
@@ -76,4 +105,6 @@ unweighted `T` were clearly worse (93.2 %).
 
 ## State
 
-E0 of the issue done on 2026-11-29: prototype, checks, harness, smoke run. No measured runs.
+E0 of the issue done on 2026-11-29: prototype, checks, harness, smoke run. `e1` ran on the A100 server on
+2026-11-30 (58 runs, in W&B `TM_CONV_FUZZY`; the records are on the server). Phases `c1` and `c2` added on
+2026-11-30; no CIFAR-10 run yet.
