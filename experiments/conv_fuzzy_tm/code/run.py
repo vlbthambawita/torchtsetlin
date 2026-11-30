@@ -108,6 +108,11 @@ def train(job, dev, out):
     xtr, ytr, xte, yte = t("x_train", sub[0]), t("y_train", sub[0]), t("x_test", sub[2]), t("y_test", sub[2])
     xva, yva = (t("x_val", sub[1]), t("y_val", sub[1])) if job["val"] else (None, None)
     n_tr, bs = len(ytr), job["batch"]
+    raw = None
+    if job.get("aug"):                               # raw training images: augmented and encoded per batch
+        assert job["dataset"] == "cifar10", "augmentation is defined for CIFAR-10 here"
+        raw = torch.as_tensor(D.cifar_raw_train()[:n_tr]).to(dev)
+        assert torch.equal(D.therm_encode(raw[:64]), xtr[:64]), "the device-side encoding differs from the reference's"
     torch.manual_seed(job["seed"])
     gen = torch.Generator().manual_seed(job["seed"])
     model = build(job, tuple(xtr.shape[1:])).to(dev)
@@ -168,7 +173,8 @@ def train(job, dev, out):
         correct = torch.zeros((), dtype=torch.long, device=dev)
         for i in range(0, n_tr, bs):
             idx = perm[i:i + bs]
-            correct += (model.update(xtr[idx], ytr[idx]).argmax(1) == ytr[idx]).sum()
+            xb = xtr[idx] if raw is None else D.therm_encode(D.augment(raw[idx]))
+            correct += (model.update(xb, ytr[idx]).argmax(1) == ytr[idx]).sum()
         if dev.type == "cuda":
             torch.cuda.synchronize(dev)
         train_s = time.time() - t0

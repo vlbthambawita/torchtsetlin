@@ -70,6 +70,39 @@ def load(name, val=False):
     return out
 
 
+def cifar_raw_train():
+    """The raw training images, uint8 (45 000, 32, 32, 3), in the order of ``load("cifar10")["x_train"]``."""
+    ref = cifar_reference()
+    raw = ref.load_raw()
+    tr, _ = ref.split(raw["y_train"])
+    return raw["x_train"][tr]
+
+
+def therm_encode(x: torch.Tensor, levels: int = 8) -> torch.Tensor:
+    """uint8 (B, 32, 32, 3) -> bool (B, 3 * levels, 32, 32): the reference's colour thermometer
+    (``x >= k * 255 / (levels + 1)``, channel = colour * levels + level) on the device."""
+    th = torch.arange(1, levels + 1, device=x.device, dtype=torch.float32) * 255 / (levels + 1)
+    bits = x.unsqueeze(-1).to(torch.float32) >= th                          # (B, H, W, 3, levels)
+    return bits.flatten(3).permute(0, 3, 1, 2).contiguous()
+
+
+def augment(x: torch.Tensor, pad: int = 4, flip: bool = True) -> torch.Tensor:
+    """Random crop after zero padding and a random horizontal flip of raw uint8 images (B, H, W, 3)."""
+    B, H, W, _ = x.shape
+    if pad:
+        xp = torch.zeros(B, H + 2 * pad, W + 2 * pad, 3, dtype=x.dtype, device=x.device)
+        xp[:, pad:pad + H, pad:pad + W] = x
+        i = torch.randint(0, 2 * pad + 1, (B, 1, 1), device=x.device)
+        j = torch.randint(0, 2 * pad + 1, (B, 1, 1), device=x.device)
+        rows = (i + torch.arange(H, device=x.device).view(1, H, 1)).expand(B, H, W)
+        cols = (j + torch.arange(W, device=x.device).view(1, 1, W)).expand(B, H, W)
+        x = xp[torch.arange(B, device=x.device).view(B, 1, 1), rows, cols]
+    if flip:
+        f = torch.rand(B, device=x.device) < 0.5
+        x = torch.where(f.view(B, 1, 1, 1), x.flip(2), x)
+    return x
+
+
 if __name__ == "__main__":
     for n in ("mnist", "fmnist"):
         d = load(n)

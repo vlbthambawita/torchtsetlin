@@ -19,7 +19,7 @@ changed here.
 Evaluation is dense (the `(batch, patches, clauses)` outputs are built), with no fused kernel and no CUDA
 graph. The counts go through the library's fuzzy commits unchanged.
 
-## Checks (`tests/`, 31 tests, CPU and CUDA)
+## Checks (`tests/`, 33 tests, CPU and CUDA)
 
 - A window over the whole image, without position bits, trains **state for state** like
   `FuzzyTsetlinMachine` on the flattened input (batch and sequential mode).
@@ -49,7 +49,7 @@ others to `simulamet_mlc/TM_CONV_FUZZY` (group = phase). `CFC_WANDB=0` turns it 
 ```bash
 git pull
 cd experiments/conv_fuzzy_tm
-./setup.sh                        # environment, data, the 31 checks, smoke run
+./setup.sh                        # environment, data, the checks, smoke run
 ./run.sh price                    # alone on one GPU, a few minutes
 ./run.sh e1 4                     # four runners per GPU; repeat in the sessions of other GPUs
 python code/report.py --choose    # when e1 is done: REPORT.md and the setting of e2
@@ -69,8 +69,8 @@ class, 70.38 % at 8 000, 72.32 % at 16 000, 73.25 % at 32 000 and 74.84 % at 64 
 
 | Phase | Runs | What |
 |---|---|---|
-| `c1` | 13 | Settings screen at 2 000 clauses per class, seed 0, the reference's stopping rule. One change at a time from the `e1` setting: `T` × 2, 4, 8 (the least known value on CIFAR-10), `s` 200 and 10, tolerance and literal limit, the other patch rule, clause dropout 0.25, one negative class, clause weights |
-| `c2` | 6 | The `c1` arm with the best validation accuracy at 8 000, 16 000 and 32 000 clauses per class, with and without clause dropout 0.25. Longer stopping rule: patience 40, at least 40 epochs, at most 600, time cap 96 h; a checkpoint every 2 epochs |
+| `c1` | 14 | Settings screen at 2 000 clauses per class, seed 0, the reference's stopping rule. One change at a time from the `e1` setting: `T` × 2, 4, 8 (the least known value on CIFAR-10), `s` 200 and 10, tolerance and literal limit, the other patch rule, clause dropout 0.25, one negative class, clause weights, and augmentation (random crop after zero padding 4 and horizontal flip on the raw image, re-encoded with the same thermometer for every batch; validation and test images are not augmented) |
+| `c2` | 6 | The `c1` arm with the best validation accuracy at 8 000, 16 000 and 32 000 clauses per class, with and without clause dropout 0.25 (and with augmentation if that arm won `c1`). Longer stopping rule: patience 40, at least 40 epochs, at most 600, time cap 96 h; a checkpoint every 2 epochs |
 
 ```bash
 ./run.sh c1 2                         # two runners per A100; repeat in other GPU sessions
@@ -106,5 +106,5 @@ unweighted `T` were clearly worse (93.2 %).
 ## State
 
 E0 of the issue done on 2026-11-29: prototype, checks, harness, smoke run. `e1` ran on the A100 server on
-2026-11-30 (58 runs, in W&B `TM_CONV_FUZZY`; the records are on the server). Phases `c1` and `c2` added on
-2026-11-30; no CIFAR-10 run yet.
+2026-11-30 (58 runs, in W&B `TM_CONV_FUZZY`; the records are on the server). `e2` ran there too (42 runs; CIFAR-10 in W&B `TM_CIFAR`, group `cfc`).
+Phases `c1` and `c2` added on 2026-11-30, not run yet.

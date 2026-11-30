@@ -149,7 +149,7 @@ def main():
             sys.exit(f"c1 is not complete ({len(done)} of {len(J.jobs('c1'))} runs): no choice written")
         j = best_c1[1]
         ch = dict(arm=j["arm"], rule=j["rule"], s=j["s"], LF=j["LF"], L=j["L"], T_mult=j["T_mult"], weights=j["weights"],
-                  negatives=j["negatives"], drop=j["drop"], best_val_acc=best_c1[0], source="c1")
+                  negatives=j["negatives"], drop=j["drop"], aug=j["aug"], best_val_acc=best_c1[0], source="c1")
         J.CHOICE_CIFAR.write_text(json.dumps(ch, indent=1) + "\n")
         print("choice for c2:", ch)
     if "--choose" in sys.argv:

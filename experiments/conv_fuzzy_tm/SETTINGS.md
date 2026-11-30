@@ -46,6 +46,7 @@ c1: one change at a time from the e1 setting at 2000 clauses per class, seed 0, 
 | clause dropout 0.25 | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_dc0.25_s0` |
 | one negative class | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_neg1_s0` |
 | clause weights, T x8 | `fz_cifar10_c2000_T512_s50_LF4_L32_uniform_w_s0` |
+| augmentation (crop with padding 4, flip) | `fz_cifar10_c2000_T64_s50_LF4_L32_uniform_aug_s0` |
 
 c2: the chosen arm at [8000, 16000, 32000] clauses per class, with and without clause dropout 0.25, stopping rule patience 40, min_epochs 40, max_epochs 600, time_cap_h 96.0. Not chosen yet.
 
@@ -55,5 +56,5 @@ c2: the chosen arm at [8000, 16000, 32000] clauses per class, with and without c
 | price | 8 |
 | e1 | 58 |
 | e2 | 42 |
-| c1 | 13 |
+| c1 | 14 |
 | c2 | 0 |

@@ -207,3 +207,23 @@ def test_caches_masks_and_prediction_without_random_numbers(device):
     assert torch.equal(torch.random.get_rng_state(), state)
     if cuda_state is not None:
         assert torch.equal(torch.cuda.get_rng_state(device), cuda_state)
+
+
+def test_device_side_thermometer_and_augmentation(device):
+    import data as D
+    g = torch.Generator().manual_seed(0)
+    x = torch.randint(0, 256, (16, 32, 32, 3), generator=g, dtype=torch.uint8)
+    ref = D.cifar_reference().encode("therm8", x.numpy())
+    assert torch.equal(D.therm_encode(x.to(device)).cpu(), torch.as_tensor(ref))
+    xd = x.to(device)
+    assert torch.equal(D.augment(xd, pad=0, flip=False), xd)
+    a = D.augment(xd)
+    assert a.shape == xd.shape and a.dtype == torch.uint8
+    one = torch.full((64, 32, 32, 3), 200, dtype=torch.uint8, device=device)
+    out = D.augment(one)
+    assert set(out.unique().tolist()) <= {0, 200} and (out == 0).any()          # shifts bring in the padding
+    # a pure flip mirrors the columns; a pure shift moves every pixel by the same offset
+    ramp = torch.arange(32, dtype=torch.uint8, device=device).view(1, 1, 32, 1).expand(200, 32, 32, 3).contiguous()
+    f = D.augment(ramp, pad=0, flip=True)[:, 0, :, 0]
+    assert ((f == ramp[0, 0, :, 0]) | (f == ramp[0, 0, :, 0].flip(0))).all(dim=1).all()
+    assert 0.3 < float((f[:, 0] == 31).float().mean()) < 0.7

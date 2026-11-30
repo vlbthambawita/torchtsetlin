@@ -37,14 +37,14 @@ def fuzzy_T(clauses):
 
 
 def fuzzy(phase, ds, clauses, seed, rule="uniform", weights=False, val=False, T_mult=1.0, drop=0.0, negatives="all",
-          early=None, ckpt_every=10, **over):
+          early=None, ckpt_every=10, aug=False, **over):
     p = dict(BASE, T=round(T_mult * fuzzy_T(clauses)), **over)
     kw = CIFAR_KW if ds == "cifar10" else IMG_KW
     tag = (f"fz_{ds}_c{clauses}_T{p['T']}_s{p['s']:g}_LF{p['LF']}_L{p['L']}_{rule}" + ("_w" if weights else "")
-           + (f"_dc{drop:g}" if drop else "") + ("_neg1" if negatives == "one" else "")
+           + (f"_dc{drop:g}" if drop else "") + ("_neg1" if negatives == "one" else "") + ("_aug" if aug else "")
            + ("_long" if early else "") + ("_val" if val and ds != "cifar10" else "") + f"_s{seed}")
     j = dict(tag=tag, phase=phase, model="fuzzy", dataset=ds, clauses=clauses, seed=seed, rule=rule, weights=weights,
-             val=val or ds == "cifar10", drop=drop, negatives=negatives, ckpt_every=ckpt_every, T_mult=T_mult, **p, **kw)
+             val=val or ds == "cifar10", drop=drop, negatives=negatives, ckpt_every=ckpt_every, T_mult=T_mult, aug=aug, **p, **kw)
     if early:
         j["early"] = early
     return j
@@ -113,7 +113,8 @@ def c1_arms():
             ("tolerance 8", dict(base, LF=8)), ("tolerance 2, limit 16", dict(base, LF=2, L=16)),
             ("tolerance 8, limit 64", dict(base, LF=8, L=64)), (f"patch rule {other}", dict(base, rule=other)),
             ("clause dropout 0.25", dict(base, drop=0.25)), ("one negative class", dict(base, negatives="one")),
-            ("clause weights, T x8", dict(base, weights=True, T_mult=8.0))]
+            ("clause weights, T x8", dict(base, weights=True, T_mult=8.0)),
+            ("augmentation (crop with padding 4, flip)", dict(base, aug=True))]
 
 
 def c1():
@@ -135,6 +136,7 @@ def c2():
     if ch is None:
         return []
     kw = {k: ch[k] for k in ("rule", "s", "LF", "L", "T_mult", "weights", "negatives")}
+    kw["aug"] = ch.get("aug", False)
     out = []
     for c in C2_CLAUSES:
         for drop in sorted({ch["drop"], 0.25}):
@@ -156,7 +158,8 @@ def smoke():
     out += [fuzzy("smoke", "fmnist", 20, 0, weights=True), conv("smoke", "mnist", 20, 0),
             fuzzy("smoke", "cifar10", 20, 0), conv("smoke", "cifar10", 20, 0),
             fuzzy("smoke", "cifar10", 20, 0, drop=0.25, negatives="one", rule="best"),
-            fuzzy("smoke", "cifar10", 20, 0, weights=True, T_mult=8.0, s=200.0, LF=8, L=64)]
+            fuzzy("smoke", "cifar10", 20, 0, weights=True, T_mult=8.0, s=200.0, LF=8, L=64),
+            fuzzy("smoke", "cifar10", 20, 0, aug=True)]
     return [dict(j, tag="smoke_" + j["tag"], subset=(640, 320, 320), epochs=2, early=dict(EARLY, min_epochs=2, max_epochs=2))
             for j in out]
 
