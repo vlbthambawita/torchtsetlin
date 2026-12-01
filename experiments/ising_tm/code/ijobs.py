@@ -28,8 +28,11 @@ STRENGTH = {"A": dict(spatial=(0.001, 0.003, 0.01), contradiction=(0.01, 0.1, 1.
 
 
 def job(phase, path, ds, kind="none", strength=0.0, shuffled=False, seed=0, **over):
-    b = dict(TM[ds] if path == "A" else DIFF[ds], **over)
-    tag = f"{path}_{ds}_c{b['clauses']}_" + ("base" if kind == "none" else f"{kind}{'-shuf' if shuffled else ''}_j{strength:g}") + f"_s{seed}"
+    ref = TM[ds] if path == "A" else DIFF[ds]
+    b = dict(ref, **over)
+    changed = "".join(f"_{k}{b[k]:g}" for k in ("T", "s", "lam", "budget") if k in b and b[k] != ref.get(k))   # only non-default settings
+    tag = (f"{path}_{ds}_c{b['clauses']}_" + ("base" if kind == "none" else f"{kind}{'-shuf' if shuffled else ''}_j{strength:g}")
+           + changed + f"_s{seed}")
     return dict(tag=tag, phase=phase, path=path, dataset=ds, kind=kind, strength=strength, shuffled=shuffled, seed=seed, **b)
 
 
@@ -44,12 +47,47 @@ def pilot():
     return out
 
 
+# ---------------------------------------------------------------------------- div: the diversity follow-up
+# The pilot left one candidate: the diversity coupling (shorter, less overlapping clauses; +1.7 pp on MNIST
+# with the automata against an untuned baseline). Three seeds, and the controls that decide whether it is
+# more than a sparsity knob:
+#   Path A, MNIST: the uncoupled machine on a T x s grid (the same grid with the coupling: equal tuning
+#           budget), and the uncoupled machine with a literal budget at the coupled clause lengths.
+#   Path A, Fashion-MNIST: base and coupling (the pilot lost accuracy there).
+#   Path B, MNIST / Fashion-MNIST / CIFAR-10: the uncoupled model over sparsity penalties (its accuracy
+#           against clause length) and the coupling at the base penalty.
+DIV_SEEDS = (0, 1, 2)
+DIV_T, DIV_S = (10, 25, 50), (3.0, 5.0, 10.0)
+DIV_BUDGET = (75, 30)                    # the clause lengths the coupling reached on MNIST in the pilot
+DIV_LAM = (3e-4, 1e-3, 3e-3, 1e-2)       # Path B: stronger sparsity penalties than the base 1e-4
+DIV_J = (0.1, 1.0)
+
+
+def div():
+    out = []
+    for s in DIV_SEEDS:
+        for T in DIV_T:
+            for sp in DIV_S:
+                out.append(job("div", "A", "mnist", seed=s, T=T, s=sp))
+                out.append(job("div", "A", "mnist", "diversity", 0.1, seed=s, T=T, s=sp))
+        out.append(job("div", "A", "mnist", "diversity", 1.0, seed=s))
+        out += [job("div", "A", "mnist", seed=s, budget=b) for b in DIV_BUDGET]
+        out.append(job("div", "A", "fmnist", seed=s))
+        out += [job("div", "A", "fmnist", "diversity", j, seed=s) for j in (0.01, 0.1)]
+    for ds in ("mnist", "fmnist", "cifar10"):
+        for s in DIV_SEEDS:
+            out.append(job("div", "B", ds, seed=s))
+            out += [job("div", "B", ds, seed=s, lam=lam) for lam in DIV_LAM]
+            out += [job("div", "B", ds, "diversity", j, seed=s) for j in DIV_J]
+    return out
+
+
 def smoke():
     return [dict(job("smoke", p, ds, k, STRENGTH[p][k][1] if k != "none" else 0.0, epochs=2, clauses=20), subset=3000)
             for p in ("A", "B") for ds in ("mnist", "cifar10") for k in ("none",) + KINDS]
 
 
-PHASES = dict(pilot=pilot, smoke=smoke)
+PHASES = dict(pilot=pilot, div=div, smoke=smoke)
 
 
 def jobs(phase):

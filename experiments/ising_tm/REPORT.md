@@ -100,3 +100,86 @@ Flat inputs, seed 0, 30 epochs, one run per row, settings not tuned: this phase 
 | diversity | 1 | 45.18 | +2.54 | 45.18 | 90.84 | 51.0 | 0.324 (0.081) | 0.005 | 0.000 | 0.00 | 24.8 |
 | spatial, shuffled neighbourhood | 0.01 | 43.60 | +0.96 | 44.05 | 82.11 | 2636.1 | 0.938 (0.930) | 0.517 | 0.094 | 0.00 | 25.1 |
 
+# Diversity follow-up (phase `div`)
+
+135 of 135 runs. Does the diversity coupling do more than a regulariser that shortens clauses? 30 epochs, mean ± standard deviation over the seeds (runs). Validation at the last epoch; test at the epoch with the best validation accuracy. Overlap: mean Jaccard overlap of two clauses of the same class and polarity.
+
+## Path A, MNIST, 200 clauses per class: the same T x s grid without and with the coupling (strength 0.1)
+
+| T | s | Coupling | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|---|---|
+| 10 | 3 | none | 88.64 ± 1.42 (3) | 89.68 ± 1.10 (3) | 66.61 ± 1.21 (3) | 61.8 ± 1.0 (3) | 0.033 ± 0.001 (3) |
+| 10 | 3 | diversity | 88.76 ± 0.59 (3) | 90.08 ± 0.42 (3) | 64.09 ± 1.56 (3) | 29.2 ± 0.6 (3) | 0.009 ± 0.000 (3) |
+| 10 | 5 | none | 93.23 ± 0.47 (3) | 93.88 ± 0.19 (3) | 89.23 ± 1.52 (3) | 41.4 ± 2.4 (3) | 0.019 ± 0.001 (3) |
+| 10 | 5 | diversity | 93.97 ± 0.34 (3) | 94.41 ± 0.47 (3) | 88.76 ± 0.47 (3) | 19.1 ± 0.4 (3) | 0.004 ± 0.000 (3) |
+| 10 | 10 | none | 95.89 ± 0.11 (3) | 96.40 ± 0.11 (3) | 96.99 ± 0.05 (3) | 35.1 ± 0.5 (3) | 0.017 ± 0.000 (3) |
+| 10 | 10 | diversity | 95.71 ± 0.20 (3) | 96.30 ± 0.19 (3) | 96.73 ± 0.17 (3) | 17.7 ± 0.5 (3) | 0.004 ± 0.000 (3) |
+| 25 | 3 | none | 95.02 ± 0.18 (3) | 95.45 ± 0.05 (3) | 96.09 ± 0.07 (3) | 84.1 ± 2.7 (3) | 0.078 ± 0.003 (3) |
+| 25 | 3 | diversity | 95.29 ± 0.18 (3) | 95.92 ± 0.23 (3) | 96.27 ± 0.11 (3) | 27.3 ± 0.3 (3) | 0.011 ± 0.000 (3) |
+| 25 | 5 | none | 95.01 ± 0.14 (3) | 95.36 ± 0.12 (3) | 96.05 ± 0.07 (3) | 115.5 ± 0.6 (3) | 0.125 ± 0.002 (3) |
+| 25 | 5 | diversity | 95.35 ± 0.12 (3) | 95.98 ± 0.04 (3) | 96.33 ± 0.08 (3) | 36.2 ± 1.6 (3) | 0.015 ± 0.001 (3) |
+| 25 | 10 | none | 92.14 ± 0.05 (3) | 92.99 ± 0.22 (3) | 93.79 ± 0.10 (3) | 222.6 ± 2.4 (3) | 0.283 ± 0.004 (3) |
+| 25 | 10 | diversity | 93.73 ± 0.19 (3) | 94.54 ± 0.03 (3) | 94.92 ± 0.15 (3) | 75.8 ± 1.2 (3) | 0.037 ± 0.000 (3) |
+| 50 | 3 | none | 91.11 ± 0.27 (3) | 92.01 ± 0.13 (3) | 92.17 ± 0.03 (3) | 227.9 ± 1.3 (3) | 0.346 ± 0.003 (3) |
+| 50 | 3 | diversity | 93.30 ± 0.21 (3) | 93.76 ± 0.04 (3) | 94.08 ± 0.05 (3) | 78.1 ± 0.4 (3) | 0.049 ± 0.000 (3) |
+| 50 | 5 | none | 89.13 ± 0.12 (3) | 90.58 ± 0.03 (3) | 90.46 ± 0.10 (3) | 269.0 ± 1.3 (3) | 0.402 ± 0.003 (3) |
+| 50 | 5 | diversity | 92.31 ± 0.33 (3) | 93.02 ± 0.30 (3) | 93.57 ± 0.12 (3) | 102.1 ± 0.2 (3) | 0.066 ± 0.000 (3) |
+| 50 | 10 | none | 81.51 ± 0.40 (3) | 85.48 ± 0.21 (3) | 83.23 ± 0.15 (3) | 333.2 ± 2.5 (3) | 0.471 ± 0.005 (3) |
+| 50 | 10 | diversity | 90.26 ± 0.20 (3) | 91.31 ± 0.12 (3) | 91.54 ± 0.21 (3) | 109.6 ± 0.5 (3) | 0.065 ± 0.000 (3) |
+
+Best grid point of each by mean validation accuracy (the same tuning budget): uncoupled T 10, s 10: validation 95.89 ± 0.11 (3), test 96.40 ± 0.11 (3), 35.1 ± 0.5 (3) literals per clause; diversity T 10, s 10: validation 95.71 ± 0.20 (3), test 96.30 ± 0.19 (3), 17.7 ± 0.5 (3) literals per clause.
+
+## Path A, MNIST at T 25, s 10: the coupling against a literal budget
+
+| Model | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|
+| uncoupled | 92.14 ± 0.05 (3) | 92.99 ± 0.22 (3) | 93.79 ± 0.10 (3) | 222.6 ± 2.4 (3) | 0.283 ± 0.004 (3) |
+| uncoupled, literal budget 75 | 94.69 ± 0.14 (3) | 95.49 ± 0.21 (3) | 95.93 ± 0.08 (3) | 71.4 ± 0.0 (3) | 0.076 ± 0.000 (3) |
+| uncoupled, literal budget 30 | 94.99 ± 0.24 (3) | 95.81 ± 0.13 (3) | 96.23 ± 0.04 (3) | 28.9 ± 0.1 (3) | 0.027 ± 0.000 (3) |
+| diversity 0.1 | 93.73 ± 0.19 (3) | 94.54 ± 0.03 (3) | 94.92 ± 0.15 (3) | 75.8 ± 1.2 (3) | 0.037 ± 0.000 (3) |
+| diversity 1 | 93.19 ± 0.29 (3) | 94.10 ± 0.32 (3) | 94.03 ± 0.18 (3) | 28.6 ± 0.3 (3) | 0.007 ± 0.000 (3) |
+
+## Path A, Fashion-MNIST, 200 clauses per class (T 25, s 10)
+
+| Model | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|
+| uncoupled | 83.68 ± 0.35 (3) | 83.61 ± 0.56 (3) | 85.08 ± 0.18 (3) | 40.0 ± 4.7 (3) | 0.086 ± 0.007 (3) |
+| diversity 0.01 | 83.49 ± 0.24 (3) | 83.43 ± 0.25 (3) | 85.03 ± 0.12 (3) | 32.5 ± 6.8 (3) | 0.043 ± 0.007 (3) |
+| diversity 0.1 | 83.27 ± 0.32 (3) | 83.32 ± 0.42 (3) | 85.22 ± 0.24 (3) | 25.7 ± 0.7 (3) | 0.015 ± 0.000 (3) |
+
+## Path B, mnist, 200 clauses per class: the coupling against the sparsity penalty, by clause length
+
+| Model | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|
+| uncoupled, sparsity penalty 0.0001 | 97.49 ± 0.19 (3) | 97.57 ± 0.02 (3) | 99.97 ± 0.01 (3) | 29.1 ± 0.2 (3) | 0.067 ± 0.001 (3) |
+| uncoupled, sparsity penalty 0.0003 | 97.47 ± 0.08 (3) | 97.48 ± 0.18 (3) | 99.94 ± 0.01 (3) | 23.4 ± 0.4 (3) | 0.049 ± 0.002 (3) |
+| uncoupled, sparsity penalty 0.001 | 97.40 ± 0.19 (3) | 97.65 ± 0.09 (3) | 99.93 ± 0.01 (3) | 17.6 ± 0.1 (3) | 0.034 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.003 | 97.29 ± 0.02 (3) | 97.49 ± 0.22 (3) | 99.85 ± 0.01 (3) | 13.8 ± 0.2 (3) | 0.024 ± 0.000 (3) |
+| diversity 0.1 (penalty 0.0001) | 97.37 ± 0.17 (3) | 97.66 ± 0.17 (3) | 99.88 ± 0.02 (3) | 12.2 ± 0.1 (3) | 0.007 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.01 | 97.11 ± 0.08 (3) | 97.37 ± 0.12 (3) | 99.68 ± 0.01 (3) | 10.3 ± 0.1 (3) | 0.017 ± 0.000 (3) |
+| diversity 1 (penalty 0.0001) | 97.19 ± 0.04 (3) | 97.49 ± 0.02 (3) | 99.72 ± 0.01 (3) | 9.1 ± 0.0 (3) | 0.001 ± 0.000 (3) |
+
+## Path B, fmnist, 200 clauses per class: the coupling against the sparsity penalty, by clause length
+
+| Model | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|
+| uncoupled, sparsity penalty 0.0001 | 87.79 ± 0.20 (3) | 87.65 ± 0.08 (3) | 97.14 ± 0.10 (3) | 18.9 ± 0.2 (3) | 0.032 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.0003 | 87.85 ± 0.16 (3) | 87.51 ± 0.10 (3) | 97.07 ± 0.03 (3) | 17.6 ± 0.1 (3) | 0.029 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.001 | 87.89 ± 0.27 (3) | 87.72 ± 0.05 (3) | 97.02 ± 0.08 (3) | 15.8 ± 0.1 (3) | 0.025 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.003 | 87.97 ± 0.23 (3) | 87.70 ± 0.38 (3) | 96.98 ± 0.01 (3) | 13.7 ± 0.0 (3) | 0.021 ± 0.000 (3) |
+| diversity 0.1 (penalty 0.0001) | 87.95 ± 0.13 (3) | 87.89 ± 0.15 (3) | 96.93 ± 0.04 (3) | 13.1 ± 0.1 (3) | 0.009 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.01 | 87.64 ± 0.53 (3) | 87.64 ± 0.17 (3) | 96.59 ± 0.08 (3) | 11.4 ± 0.1 (3) | 0.017 ± 0.000 (3) |
+| diversity 1 (penalty 0.0001) | 87.81 ± 0.13 (3) | 87.28 ± 0.27 (3) | 96.07 ± 0.01 (3) | 10.4 ± 0.0 (3) | 0.002 ± 0.000 (3) |
+
+## Path B, cifar10, 500 clauses per class: the coupling against the sparsity penalty, by clause length
+
+| Model | Validation | Test at best validation | Train | Literals per clause | Overlap |
+|---|---|---|---|---|---|
+| uncoupled, sparsity penalty 0.0001 | 44.21 ± 1.36 (3) | 44.74 ± 0.40 (3) | 89.82 ± 4.41 (3) | 125.6 ± 2.4 (3) | 0.005 ± 0.001 (3) |
+| uncoupled, sparsity penalty 0.0003 | 44.72 ± 1.26 (3) | 45.21 ± 0.79 (3) | 91.07 ± 4.23 (3) | 121.9 ± 3.3 (3) | 0.005 ± 0.001 (3) |
+| uncoupled, sparsity penalty 0.001 | 44.76 ± 0.91 (3) | 45.54 ± 0.82 (3) | 93.79 ± 3.31 (3) | 96.0 ± 5.5 (3) | 0.004 ± 0.001 (3) |
+| diversity 0.1 (penalty 0.0001) | 45.31 ± 1.19 (3) | 45.41 ± 0.75 (3) | 91.77 ± 3.92 (3) | 82.4 ± 2.1 (3) | 0.002 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.003 | 46.15 ± 1.19 (3) | 46.76 ± 1.15 (3) | 96.25 ± 1.86 (3) | 64.0 ± 6.1 (3) | 0.003 ± 0.000 (3) |
+| diversity 1 (penalty 0.0001) | 45.89 ± 0.72 (3) | 45.94 ± 0.92 (3) | 93.29 ± 2.92 (3) | 50.9 ± 1.2 (3) | 0.000 ± 0.000 (3) |
+| uncoupled, sparsity penalty 0.01 | 47.30 ± 0.69 (3) | 47.63 ± 0.90 (3) | 97.15 ± 0.92 (3) | 36.5 ± 1.9 (3) | 0.002 ± 0.000 (3) |
+

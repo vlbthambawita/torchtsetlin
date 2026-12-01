@@ -86,7 +86,8 @@ def train(job, dev, out):
     torch.manual_seed(job["seed"])
     path_a = job["path"] == "A"
     if path_a:
-        model = tt.TsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"]).to(dev)
+        extra = dict(max_included_literals=job["budget"]) if job.get("budget") else {}      # the library's soft budget
+        model = tt.TsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"], **extra).to(dev)
     else:
         model = DiffTM(xtr.shape[1], K, job["clauses"], clause="ste", temperature=job["t"], seed=job["seed"]).to(dev)
         opt = torch.optim.Adam(model.parameters(), lr=job["lr"])
@@ -151,6 +152,7 @@ def train(job, dev, out):
             wb.finish()
         except Exception as e:
             print(f"[wandb] finish failed: {e}", flush=True)
+    return lib                                                  # the trained model as a library TsetlinMachine
 
 
 def claim(lock):
