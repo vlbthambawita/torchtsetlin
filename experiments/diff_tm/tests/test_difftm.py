@@ -181,3 +181,59 @@ def test_arguments_are_checked():
             DiffTM(FEAT, K, N, **bad)
     assert "clause='smooth'" in repr(DiffTM(FEAT, K, N))
     assert sum(p.numel() for p in DiffTM(FEAT, K, N, clause_weights=True).parameters()) == K * N * 2 * FEAT + K * N
+
+
+# ---------------------------------------------------------------------------- stochastic gates
+@pytest.mark.parametrize("clause,sb", [("smooth", "identity"), ("ste", "identity"), ("ste", "sigmoid"), ("graft", "identity")])
+def test_gate_noise_is_off_in_eval_mode_and_at_zero(device, clause, sb):
+    x = torch.rand(32, FEAT, device=device) < 0.5
+    ref = _model(device, clause=clause, ste_backward=sb)(x)
+    m = _model(device, clause=clause, ste_backward=sb, gate_noise=0.7)
+    assert torch.equal(m.eval()(x), ref)                       # frozen model: no noise
+    assert not torch.equal(m.train()(x), ref)                  # training mode: sampled gates
+    assert torch.equal(_model(device, clause=clause, ste_backward=sb, gate_noise=0.0).train()(x), ref)
+
+
+def test_sampled_gates_follow_the_inclusion_probability(device):
+    m = _model(device, clause="ste", gate_noise=0.5).train()
+    torch.manual_seed(0)
+    freq = torch.stack([(m.gate_weights() > 0).float() for _ in range(4000)]).mean(0)
+    assert (freq - m.include_probability()).abs().max() < 0.05   # P(gate = 1) = sigma(w / g)
+    assert torch.equal(m.include_probability(0.0), m.hard_include())
+
+
+@pytest.mark.parametrize("clause,sb", [("ste", "identity"), ("ste", "sigmoid"), ("graft", "identity")])
+def test_noisy_forward_is_boolean_and_reaches_the_weights(device, clause, sb):
+    m = _model(device, clause=clause, ste_backward=sb, gate_noise=0.5).train()
+    x = torch.rand(64, FEAT, device=device) < 0.5
+    out = m.clause_outputs(m.literals(x))
+    assert bool(((out == 0) | (out == 1)).all())               # the clause of the sampled gates is exact
+    m(x).sum().backward()
+    assert m.w.grad is not None and bool(m.w.grad.abs().sum() > 0)
+
+
+def test_mean_of_the_sampled_clause_is_the_smooth_clause(device):
+    """With noise scale = temperature the gates are Bernoulli(soft_include()), and the expected
+    Boolean clause is prod (1 - p_i (1 - l_i)): the smooth clause."""
+    t = 0.5
+    m = _model(device, clause="graft", temperature=t, gate_noise=t).train()
+    x = torch.rand(16, FEAT, device=device) < 0.5
+    lit = m.literals(x)
+    torch.manual_seed(0)
+    with torch.no_grad():
+        mean = torch.stack([m.clause_outputs(lit) for _ in range(4000)]).mean(0)
+        smooth = _model(device, clause="smooth", temperature=t).clause_outputs(lit)
+    assert (mean - smooth).abs().max() < 0.05
+
+
+def test_fire_probability_is_the_frequency_of_the_sampled_boolean_clause(device):
+    """Per-firing gate draws: the clause fires with probability prod (1 - p_i (1 - l_i))."""
+    m = _model(device, clause="ste", gate_noise=0.5).train()
+    x = torch.rand(16, FEAT, device=device) < 0.5
+    lit = m.literals(x)
+    torch.manual_seed(0)
+    freq = torch.stack([m.clause_outputs(lit).detach() for _ in range(4000)]).mean(0)
+    q = m.fire_probability(x)
+    assert (freq - q).abs().max() < 0.05
+    p = m.include_probability()
+    assert torch.allclose(q, torch.stack([(1 - p * (1 - row)).prod(dim=1) for row in lit]), atol=1e-5)

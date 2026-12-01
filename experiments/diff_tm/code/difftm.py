@@ -23,6 +23,19 @@ Clause functions (``clause=``), with ``viol = (1 - literals) @ inclusion`` per (
     graft    forward: the exact Boolean clause; backward: the gradient of the smooth clause at
              the soft point (the gradient grafting of RRL, for one layer)
 
+Stochastic gates (``gate_noise = g > 0``, idea note "stochastic memory"): in training mode the
+threshold is taken on ``w + g * L`` with ``L`` logistic noise, one draw per (clause, literal) and
+forward pass, shared by the batch. The gate is then a Bernoulli variable with inclusion
+probability ``sigma(w / g)``; with ``g = temperature`` it is ``Bernoulli(soft_include())``,
+whose mean clause is exactly the ``smooth`` clause. Per function:
+
+    smooth   the relaxed gate sigma((w + g L) / t) in place of sigma(w / t): binary concrete
+    ste      the hard gate [w + g L > 0] forward; the substitute derivative is taken at the
+             noisy weight (``ste_backward="sigmoid"``: straight-through binary concrete)
+    graft    the Boolean clause of the sampled gates forward, the smooth (mean) clause backward
+
+In eval mode there is no noise: the model is the frozen one, and so is the thresholded model.
+
 While training, a clause with nothing included outputs 1 (as a Tsetlin machine does while
 learning). :meth:`hard_votes` and the exported model use the prediction rule: it does not vote.
 """
@@ -42,14 +55,17 @@ class DiffTM(nn.Module):
     def __init__(self, n_features: int, n_classes: int, n_clauses: int, *, clause: str = "smooth",
                  max_failed_literals: int = 1, temperature: float = 1.0, ste_backward: str = "identity",
                  and_backward: str = "exp", clause_weights: bool = False, init_mean: Optional[float] = None,
-                 init_std: Optional[float] = None, T: Optional[float] = None, seed: Optional[int] = None) -> None:
+                 init_std: Optional[float] = None, T: Optional[float] = None, gate_noise: float = 0.0, seed: Optional[int] = None) -> None:
         super().__init__()
         if clause not in CLAUSES:
             raise ValueError(f"clause must be one of {CLAUSES}")
         if ste_backward not in ("identity", "sigmoid") or and_backward not in ("exp", "linear"):
             raise ValueError("ste_backward: 'identity' or 'sigmoid'; and_backward: 'exp' or 'linear'")
-        if n_classes < 2 or n_clauses < 2 or max_failed_literals < 1 or temperature <= 0:
-            raise ValueError("n_classes >= 2, n_clauses >= 2, max_failed_literals >= 1, temperature > 0")
+        if n_classes < 2 or n_clauses < 2 or max_failed_literals < 1 or temperature <= 0 or gate_noise < 0:
+            raise ValueError("n_classes >= 2, n_clauses >= 2, max_failed_literals >= 1, temperature > 0, gate_noise >= 0")
+        if gate_noise and clause == "linear":
+            raise ValueError("gate_noise is defined for the smooth, ste and graft clauses")
+        self.gate_noise = float(gate_noise)
         self.n_features, self.n_classes, self.n_clauses = int(n_features), int(n_classes), int(n_clauses)
         self.clause, self.LF, self.t = clause, int(max_failed_literals), float(temperature)
         self.ste_backward, self.and_backward = ste_backward, and_backward
@@ -95,23 +111,49 @@ class DiffTM(nn.Module):
     def hard_include(self) -> torch.Tensor:
         return (self.w > 0).to(self.w.dtype)
 
-    def _ste_mask(self) -> torch.Tensor:
+    def gate_weights(self) -> torch.Tensor:
+        """The weights the gates are read from: ``w``, plus logistic noise of scale ``gate_noise``
+        in training mode (one draw per gate, shared by the batch)."""
+        if not (self.training and self.gate_noise > 0):
+            return self.w
+        noise = torch.rand_like(self.w).clamp_(1e-6, 1 - 1e-6).logit_()      # in place: one temporary of the size of w
+        return torch.add(self.w, noise, alpha=self.gate_noise)
+
+    @torch.no_grad()
+    def include_probability(self, scale: Optional[float] = None) -> torch.Tensor:
+        """P(gate = 1) under noise of the given scale (default ``gate_noise``): ``sigma(w / scale)``."""
+        g = self.gate_noise if scale is None else scale
+        return torch.sigmoid(self.w / g) if g > 0 else self.hard_include()
+
+    @torch.no_grad()
+    def fire_probability(self, x: torch.Tensor, scale: Optional[float] = None) -> torch.Tensor:
+        """P(clause fires) per (example, clause) for a machine that draws every gate anew each time a
+        clause is evaluated, gate i included with probability ``p_i = sigma(w_i / scale)``:
+        ``prod_i (1 - p_i (1 - l_i))``. The gates are independent, so this is exact, the clauses
+        fire independently given the input, and a draw of the stochastic machine is a Bernoulli
+        draw from this matrix. A clause whose drawn gates are all excluded fires."""
+        g = self.gate_noise if scale is None else scale
+        return torch.exp(-(1.0 - self.literals(x)) @ tF.softplus(self.w / g).t())
+
+    def _ste_mask(self, wg: Optional[torch.Tensor] = None) -> torch.Tensor:
         """The hard mask in the forward pass, a substitute derivative in the backward pass."""
-        sub = tF.hardtanh(self.w) if self.ste_backward == "identity" else torch.sigmoid(self.w / self.t)
-        return self.hard_include() + (sub - sub.detach())       # the bracket is exactly 0: the value stays 0 / 1
+        wg = self.w if wg is None else wg
+        sub = tF.hardtanh(wg) if self.ste_backward == "identity" else torch.sigmoid(wg / self.t)
+        return (wg > 0).to(wg.dtype) + (sub - sub.detach())     # the bracket is exactly 0: the value stays 0 / 1
 
     def clause_outputs(self, lit: torch.Tensor) -> torch.Tensor:
         """Clause outputs (B, C) of the training forward pass, in [0, 1]."""
         neg = 1.0 - lit                                                     # 1 where the literal is False
+        wg = self.gate_weights()                                            # w itself without gate noise
         if self.clause == "smooth":
-            return torch.exp(-neg @ tF.softplus(self.w / self.t).t())
+            return torch.exp(-neg @ tF.softplus(wg / self.t).t())
         if self.clause == "linear":
             return torch.relu(1.0 - (neg @ self.soft_include().t()) / self.LF)
-        hard = ((neg @ self.hard_include().t()) == 0).to(self.w.dtype)       # the Boolean clause
+        hard = ((neg @ (wg > 0).to(self.w.dtype).t()) == 0).to(self.w.dtype)  # the Boolean clause
         if self.clause == "graft":
             soft = torch.exp(-neg @ tF.softplus(self.w / self.t).t())
         else:                                                               # "ste"
-            viol = neg @ self._ste_mask().t()
+            viol = neg @ self._ste_mask(wg).t()
             soft = torch.exp(-viol) if self.and_backward == "exp" else torch.relu(1.0 - viol / self.LF)
         return hard + (soft - soft.detach())
 

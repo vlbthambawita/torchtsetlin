@@ -137,7 +137,65 @@ def smoke():
     return [dict(j, tag="smoke_" + j["tag"], subset=4000) for j in out]
 
 
-PHASES = dict(d1=d1, d1b=d1b, d2=d2, smoke=smoke)
+# ---------------------------------------------------------------------------- ab: stochastic gates (ablation)
+# Idea note torchtsetlin_plans/experiments/diff_tm/stochastic_memory_and_backpropagation_in_tsetlin_machines.md.
+# Arms: (name, clause function, substitute for the threshold). "ste-sig" with noise is the straight-through
+# binary concrete of the note, "smooth" with noise the relaxed binary concrete, "graft" with noise samples the
+# gates forward and takes the gradient of their mean clause. The MNIST setting of an arm is the D1 choice of
+# its function (ste-sig: that of ste). Noise scales: absolute for ste (its weights live in [-1, 1]), in units
+# of the temperature for the others (1 = Bernoulli(sigma(w / t)) exactly). "anneal": linearly to 0.
+AB_ARMS = (("ste", "ste", "identity"), ("ste-sig", "ste", "sigmoid"), ("graft", "graft", "identity"), ("smooth", "smooth", "identity"))
+AB_NOISE = {"ste": ((0.02, False), (0.05, False), (0.1, False), (0.05, True), (0.1, True)),
+            "other": ((0.25, False), (0.5, False), (1.0, False), (1.0, True))}       # x temperature
+AB_MNIST = {"ste": dict(lr=0.01, t=0.5, lam=1e-4), "graft": dict(lr=0.01, t=0.5, lam=0.0), "smooth": dict(lr=0.03, t=1.0, lam=1e-3)}
+
+
+def ab_job(ds, arm, fn, sb, seed, g, anneal, **kw):
+    j = job("ab", ds, fn, seed, **kw)
+    if sb == "identity" and not g:
+        return dict(j, arm=arm, gate_noise=0.0, anneal=False)       # the tag of the d1 run: its record is the control
+    tag = j["tag"] + ("_sig" if sb == "sigmoid" else "") + (f"_g{g:g}" + ("a" if anneal else "") if g else "")
+    return dict(j, tag=tag, arm=arm, ste_backward=sb, gate_noise=g, anneal=anneal)
+
+
+def ab():
+    out = []
+    for arm, fn, sb in AB_ARMS:
+        for ds in ("xor", "parity", "mnist"):
+            kw = dict(val=True, **AB_MNIST[fn]) if ds == "mnist" else {}
+            t = kw.get("t", 1.0)
+            noise = [(0.0, False)] + [(g if arm == "ste" else g * t, a) for g, a in AB_NOISE["ste" if arm == "ste" else "other"]]
+            out += [ab_job(ds, arm, fn, sb, s, g, a, **kw) for g, a in noise for s in SEEDS]
+    return out
+
+
+# ---------------------------------------------------------------------------- sc: stochastic machines on CIFAR-10
+# Flat CIFAR-10 (3-level colour thermometer), seed 0, with and without augmentation (crop after padding 4,
+# flip, on the raw image, encoded again per batch), early stopping on the validation split. The arms are the
+# best noise scale of each hard-gate arm of phase ab and the two noise-free controls, at the D1 setting of
+# their function. A stochastic arm is selected and stopped on the accuracy of its expected machine (the
+# limit of many firings: no sampling noise in the selection); a control on its thresholded accuracy.
+SC_CLAUSES = (1000, 2000, 4000)
+SC_EARLY = dict(patience=75, min_epochs=75, max_epochs=1000, time_cap_h=96.0)
+SC_ARMS = (("ste", "ste", "identity", 0.0), ("ste", "ste", "identity", 0.05), ("ste-sig", "ste", "sigmoid", 0.125),
+           ("graft", "graft", "identity", 0.0), ("graft", "graft", "identity", 0.25))
+if TINY:
+    SC_CLAUSES, SC_EARLY = (20,), dict(patience=2, min_epochs=2, max_epochs=6, time_cap_h=1.0)
+
+
+def sc():
+    out = []
+    for n in SC_CLAUSES:
+        for aug in (True, False):
+            for arm, fn, sb, g in SC_ARMS:
+                j = ab_job("cifar10", arm, fn, sb, 0, g, False, val=True, clauses=n, epochs=SC_EARLY["max_epochs"],
+                           batch=128, **AB_MNIST[fn])
+                out.append(dict(j, phase="sc", tag="sc_" + j["tag"] + ("_aug" if aug else ""), aug=aug, early=SC_EARLY,
+                                select="expected_acc" if g else "hard_acc"))
+    return out
+
+
+PHASES = dict(d1=d1, d1b=d1b, d2=d2, smoke=smoke, ab=ab, sc=sc)
 
 
 def jobs(phase):
@@ -170,7 +228,21 @@ def table():
           f"- Flat CIFAR-10 (3-level colour thermometer), {list(CIFAR_CLAUSES)} clauses per class, seed 0, {D2_EPOCHS} epochs: test accuracy "
           "of the thresholded model at its best validation epoch. References: the runs of `experiments/cifar10_fuzzy` "
           "(`results/reference.json`).", "",
-          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b", "d2")]
+          "## ab: stochastic gates (ablation)", "",
+          "Logistic noise of scale g on every weight before the threshold while training: the gate is included with "
+          "probability sigma(w / g). Noisy XOR, parity (base setting) and flat MNIST (200 clauses per class, validation "
+          f"split, the D1 setting of the function), seeds {list(SEEDS)}. Arms: " + "; ".join(
+              f"`{a}` at " + ", ".join(f"{g:g}{' annealed' if an else ''}" for g, an in AB_NOISE["ste" if a == "ste" else "other"])
+              + ("" if a == "ste" else " x temperature") for a, _, _ in AB_ARMS) + "; each with its noise-free control.", "",
+          "## sc: stochastic machines on flat CIFAR-10", "",
+          f"3-level colour thermometer, seed 0, batch 128, {list(SC_CLAUSES)} clauses per class, with and without augmentation "
+          "(random crop after padding 4 and horizontal flip on the raw image, encoded again per batch). Arms (arm, noise "
+          "scale): " + ", ".join(f"`{a}` {g:g}" for a, _, _, g in SC_ARMS) + ". Early stopping: " + ", ".join(
+              f"{k} {v}" for k, v in SC_EARLY.items()) + ". Selection on the validation split: the expected machine's "
+          "accuracy for a stochastic arm, the thresholded accuracy for a control (noise 0). Reported: test accuracy at the "
+          "selected epoch for one firing, 8 firings, the expected machine and the frozen model. Checkpoints every "
+          "`DTM_CKPT` epochs (25) in `models/`; an interrupted run continues from its last one.", "",
+          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b", "d2", "ab", "sc")]
     return "\n".join(L) + "\n"
 
 

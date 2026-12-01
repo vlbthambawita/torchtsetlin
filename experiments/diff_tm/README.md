@@ -80,6 +80,33 @@ W&B: project `TM_DIFF` (entity `simulamet_mlc`, `https://api.forge.coreweave.com
 `hard_acc`, `soft_acc`, `gap`, `mean_clause_len`, `frac_empty_clauses`, `frac_dead_clauses`, `loss`,
 `train_s`. `DTM_WANDB=0` turns it off. The records in `results/runs/` are the source of the report.
 
+## Stochastic machines (`ab`, `sc`)
+
+Idea note (private repository): `torchtsetlin_plans/experiments/diff_tm/stochastic_memory_and_backpropagation_in_tsetlin_machines.md`.
+`DiffTM(gate_noise=g)` adds logistic noise of scale `g` to every weight before the threshold while training, so a
+literal is included with probability `sigma(w / g)` and backpropagation learns that probability. The deployed
+model is the stochastic machine: every time a clause is evaluated each literal is drawn anew. Its accuracy is
+measured exactly from `DiffTM.fire_probability` (one firing, 8 firings added, and the expected machine).
+
+- `ab` (189 runs, done on the 3090 / 3080): Noisy XOR, parity and flat MNIST, four arms, 3 seeds. Results in `REPORT.md`.
+- `sc` (30 runs): flat CIFAR-10 at 1 000 / 2 000 / 4 000 clauses per class, 5 arms, with and without augmentation,
+  early stopping with patience 75. One run per GPU:
+
+```bash
+git pull                      # if REPORT.md is modified here: git checkout REPORT.md first (it is generated)
+cd experiments/diff_tm
+./setup.sh                    # only if this machine has not run it yet
+export CUDA_VISIBLE_DEVICES=<this session's GPU>
+./run.sh sc 1                 # in each tmux session; returns at once, the runner stays in the background
+./status.sh                   # progress;  ./stop.sh  stops after the current epoch (a checkpoint is written)
+```
+
+Runs are taken in order, small models first. Measured on the 3090 (smoke, 40 batches): 5 to 7 GiB and 12 to 20 s
+per training epoch at 1 000 clauses per class, 12 to 14 GiB and 28 to 40 s at 2 000; 4 000 is about twice that
+(about 28 GiB). 8 000 clauses per class (about 56 GiB) is not in the list. A stopped or crashed run continues from
+its last checkpoint (`models/`, every 25 epochs, up to 18 GB per running model at 4 000 clauses per class;
+`DTM_CKPT=0` turns them off). W&B group `sc`.
+
 ## First look (RTX 3090, 6 epochs of flat MNIST with a validation split, not a result)
 
 | Clause function | Thresholded accuracy | Soft accuracy | Note |

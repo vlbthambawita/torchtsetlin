@@ -71,6 +71,52 @@ def _cifar10():
     return {k: (d[k].reshape(len(d[k]), -1) if k.startswith("x") else d[k]) for k in ("x_train", "y_train", "x_val", "y_val", "x_test", "y_test")}
 
 
+def _cifar_reference():
+    import os
+    os.environ.setdefault("CBC_CACHE", str(CACHE))
+    path = PROG.parent / "cifar10_batch_clauses" / "code" / "common.py"
+    spec = importlib.util.spec_from_file_location("cbc_common", path)
+    ref = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ref)
+    return ref
+
+
+def cifar_raw_train():
+    """The raw training images, uint8 (45 000, 32, 32, 3), in the order of ``load("cifar10")["x_train"]``."""
+    ref = _cifar_reference()
+    raw = ref.load_raw()
+    tr, _ = ref.split(raw["y_train"])
+    return raw["x_train"][tr]
+
+
+def therm_flat(x, levels=3):
+    """uint8 (B, 32, 32, 3) tensor -> bool (B, 3 * levels * 1024): the reference's colour thermometer
+    (``x >= k * 255 / (levels + 1)``, channel = colour * levels + level), flattened, on the device."""
+    import torch
+    th = torch.arange(1, levels + 1, device=x.device, dtype=torch.float32) * 255 / (levels + 1)
+    bits = x.unsqueeze(-1).to(torch.float32) >= th                          # (B, H, W, 3, levels)
+    return bits.flatten(3).permute(0, 3, 1, 2).reshape(x.shape[0], -1)
+
+
+def augment(x, pad=4, flip=True):
+    """Random crop after zero padding and a random horizontal flip of raw uint8 images (B, H, W, 3), a
+    tensor on any device (the augmentation of experiments/conv_fuzzy_tm)."""
+    import torch
+    B, H, W, _ = x.shape
+    if pad:
+        xp = torch.zeros(B, H + 2 * pad, W + 2 * pad, 3, dtype=x.dtype, device=x.device)
+        xp[:, pad:pad + H, pad:pad + W] = x
+        i = torch.randint(0, 2 * pad + 1, (B, 1, 1), device=x.device)
+        j = torch.randint(0, 2 * pad + 1, (B, 1, 1), device=x.device)
+        rows = (i + torch.arange(H, device=x.device).view(1, H, 1)).expand(B, H, W)
+        cols = (j + torch.arange(W, device=x.device).view(1, 1, W)).expand(B, H, W)
+        x = xp[torch.arange(B, device=x.device).view(B, 1, 1), rows, cols]
+    if flip:
+        f = torch.rand(B, device=x.device) < 0.5
+        x = torch.where(f.view(B, 1, 1, 1), x.flip(2), x)
+    return x
+
+
 def load(name, val=False):
     if name == "xor":
         xtr, ytr = make_noisy_xor(10000, n_features=12, noise=0.4, seed=0)

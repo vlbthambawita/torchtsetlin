@@ -19,18 +19,28 @@ Gate (plan section 7): at least one function within 1 pp of the standard machine
 
 ## d1b
 
-Flat MNIST, full training set, seeds [0, 1, 2] per function at its chosen sweep setting, test accuracy. Not chosen yet.
+Flat MNIST, full training set, seeds [0, 1, 2] per function at its chosen sweep setting, test accuracy. Chosen: [{'clause': 'smooth', 'LF': 1, 'lr': 0.03, 't': 1.0, 'lam': 0.001, 'val_hard_acc': 50.32}, {'clause': 'linear', 'LF': 1, 'lr': 0.03, 't': 0.5, 'lam': 0.001, 'val_hard_acc': 85.22}, {'clause': 'linear', 'LF': 8, 'lr': 0.03, 't': 0.5, 'lam': 0.0001, 'val_hard_acc': 71.32}, {'clause': 'ste', 'LF': 1, 'lr': 0.01, 't': 0.5, 'lam': 0.0001, 'val_hard_acc': 97.62}, {'clause': 'graft', 'LF': 1, 'lr': 0.01, 't': 0.5, 'lam': 0.0, 'val_hard_acc': 95.8}]
 
 ## d2: against the automata, flat inputs
 
-The functions of the d1 choice whose thresholded validation accuracy is within 1 pp of 93.37 % (at most 2, best first), at their d1 setting. Not chosen yet.
+The functions of the d1 choice whose thresholded validation accuracy is within 1 pp of 93.37 % (at most 2, best first), at their d1 setting. Passed: ['ste', 'graft']
 
 - MNIST and Fashion-MNIST, [20, 200, 2000] clauses per class, seeds [0, 1, 2], 60 epochs, test accuracy of the thresholded model at the last epoch.
 - References trained here on the same arrays, 100 epochs at batch 50: `TsetlinMachine` ({20: {'T': 10, 's': 10.0}, 200: {'T': 25, 's': 10.0}, 2000: {'T': 50, 's': 10.0}}) and `FuzzyTsetlinMachine` ({20: {'T': 16, 's': 800.0, 'L': 150, 'LF': 75}, 200: {'T': 28, 's': 200.0, 'L': 16, 'LF': 8}, 2000: {'T': 64, 's': 400.0, 'L': 12, 'LF': 4}}).
 - Flat CIFAR-10 (3-level colour thermometer), [2000, 4000] clauses per class, seed 0, 60 epochs: test accuracy of the thresholded model at its best validation epoch. References: the runs of `experiments/cifar10_fuzzy` (`results/reference.json`).
 
+## ab: stochastic gates (ablation)
+
+Logistic noise of scale g on every weight before the threshold while training: the gate is included with probability sigma(w / g). Noisy XOR, parity (base setting) and flat MNIST (200 clauses per class, validation split, the D1 setting of the function), seeds [0, 1, 2]. Arms: `ste` at 0.02, 0.05, 0.1, 0.05 annealed, 0.1 annealed; `ste-sig` at 0.25, 0.5, 1, 1 annealed x temperature; `graft` at 0.25, 0.5, 1, 1 annealed x temperature; `smooth` at 0.25, 0.5, 1, 1 annealed x temperature; each with its noise-free control.
+
+## sc: stochastic machines on flat CIFAR-10
+
+3-level colour thermometer, seed 0, batch 128, [1000, 2000, 4000] clauses per class, with and without augmentation (random crop after padding 4 and horizontal flip on the raw image, encoded again per batch). Arms (arm, noise scale): `ste` 0, `ste` 0.05, `ste-sig` 0.125, `graft` 0, `graft` 0.25. Early stopping: patience 75, min_epochs 75, max_epochs 1000, time_cap_h 96.0. Selection on the validation split: the expected machine's accuracy for a stochastic arm, the thresholded accuracy for a control (noise 0). Reported: test accuracy at the selected epoch for one firing, 8 firings, the expected machine and the frozen model. Checkpoints every `DTM_CKPT` epochs (25) in `models/`; an interrupted run continues from its last one.
+
 | Phase | Runs |
 |---|---|
 | d1 | 114 |
-| d1b | 0 |
-| d2 | 0 |
+| d1b | 15 |
+| d2 | 76 |
+| ab | 189 |
+| sc | 30 |

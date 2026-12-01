@@ -63,6 +63,78 @@ def d2_tables():
     return L
 
 
+def ab_tables():
+    """Stochastic gates (phase ab): per arm, the noise-free control first."""
+    g = defaultdict(list)
+    order = []
+    for j in J.jobs("ab"):
+        r = rec(j["tag"])
+        k = (j["dataset"], j["arm"], j["gate_noise"], j["anneal"])
+        if k not in order:
+            order.append(k)
+        if r is not None:
+            g[k].append(r)
+    if not any(g.values()):
+        return []
+    L = ["## Ablation: stochastic gates (phase `ab`)", "",
+         "Logistic noise of the given scale is added to every weight before the threshold while training, one draw per "
+         "gate and batch; the gate is included with probability sigma(w / scale). Frozen = the thresholded model "
+         "(`w > 0`). Stochastic machine = deployed with its probabilities: every time a clause is evaluated each literal "
+         "is drawn anew, included with probability sigma(w / scale) (the starting scale where it is annealed); one "
+         "firing = one such evaluation per example, 8 firings = the class sums of 8 evaluations added, expected = the "
+         "limit of many firings. Arms: `ste` "
+         "(clipped identity), `ste-sig` (sigmoid substitute: straight-through binary concrete), `graft` (sampled "
+         "clause forward, gradient of the mean clause), `smooth` (relaxed binary concrete). Undecided gates: "
+         "inclusion probability between 0.05 and 0.95 at the starting noise. Accuracy in % at the last epoch, "
+         "mean ± standard deviation (runs); toys on the test set, MNIST (200 clauses per class) on the validation "
+         "split. Noise 0 is the control; for `ste`, `graft` and `smooth` its seed-0 MNIST record is the D1 run.", ""]
+    for ds in ("xor", "parity", "mnist"):
+        L += [f"### {ds}", "", "| Arm | Noise scale | Annealed to 0 | Frozen | Stochastic, one firing | 8 firings | Expected | "
+              "Frozen literals per clause | Drawn literals per clause | Undecided gates |", "|" + "---|" * 10]
+        for (d_, arm, gn, an) in order:
+            rs = g.get((d_, arm, gn, an), [])
+            if d_ != ds or not rs:
+                continue
+            col = lambda k, nd=2, rs=rs: ms([r[k] for r in rs if k in r], nd)  # noqa: E731
+            L.append(f"| {arm} | {gn:g} | {'yes' if an else ''} | {col('hard_acc')} | {col('fire1_acc')} | {col('fire8_acc')} | "
+                     f"{col('expected_acc')} | {col('mean_clause_len', 1)} | {col('sampled_clause_len', 1)} | {col('frac_undecided_gates', 4)} |")
+        L.append("")
+    return L
+
+
+def sc_tables():
+    """Stochastic machines on flat CIFAR-10 (phase sc)."""
+    rows = [(j, rec(j["tag"])) for j in J.jobs("sc")]
+    if not any(r for _, r in rows):
+        return []
+    e = J.SC_EARLY
+    L = ["## Stochastic machines on flat CIFAR-10 (phase `sc`)", "",
+         f"3-level colour thermometer, 45 000 / 5 000 / 10 000, seed 0, batch 128. Early stopping: patience {e['patience']} "
+         f"epochs on the validation split (at least {e['min_epochs']}, at most {e['max_epochs']} epochs, {e['time_cap_h']:g} h). "
+         "A stochastic arm (noise scale above 0) is selected on the validation accuracy of its expected machine, a control "
+         "on its thresholded accuracy. Test accuracy in % at the selected epoch. One firing: every literal drawn anew for "
+         "every clause and example; 8 firings: the class sums of 8 evaluations added; expected: the limit of many firings; "
+         "frozen: the thresholded model (`w > 0`). Augmentation: random crop after padding 4 and horizontal flip.", ""]
+    try:
+        ref = json.loads((J.PROG / "results" / "reference.json").read_text())["cifar10_flat"]["tm"]
+        L += ["TsetlinMachine in W&B `TM_CIFAR` (no augmentation, `results/reference.json`): " + ", ".join(
+            f"{n} clauses per class {v['test_acc_at_best']:.2f} %" for n, v in sorted(ref.items(), key=lambda t: int(t[0]))) + ".", ""]
+    except (FileNotFoundError, KeyError):
+        pass
+    L += ["| Clauses per class | Arm | Noise scale | Augmentation | One firing | 8 firings | Expected | Frozen | Validation (selection) | "
+          "Best epoch | Epochs run | Stopped by | Frozen literals per clause | Hours |", "|" + "---|" * 14]
+    for j, r in rows:
+        if r is None:
+            continue
+        b = r["at_best"]
+        f = lambda k, b=b: f"{b[k]:.2f}" if k in b else ""  # noqa: E731
+        L.append(f"| {j['clauses']} | {j['arm']} | {j['gate_noise']:g} | {'yes' if j['aug'] else ''} | {f('test_fire1_acc')} | "
+                 f"{f('test_fire8_acc')} | {f('test_expected_acc')} | {f('test_hard_acc')} | {b[r['select']]:.2f} | {b['epoch']} | "
+                 f"{r['epochs_run']} | {r['stop']} | {b['mean_clause_len']:.1f} | {r['hours']:.1f} |")
+    L.append(f"\n{sum(1 for _, r in rows if r)} of {len(rows)} runs done.")
+    return L
+
+
 def main():
     n = len(list(J.RESULTS.glob("*.json")))
     L = ["# Differentiable Tsetlin machine prototype", "",
@@ -113,6 +185,8 @@ def main():
     if not g:
         L.append("| | | | | | | not run |")
     L += [""] + d2_tables()
+    L += [""] + ab_tables()
+    L += [""] + sc_tables()
     (J.PROG / "REPORT.md").write_text("\n".join(L) + "\n")
     print(f"REPORT.md written from {n} records")
     if "--choose" in sys.argv:

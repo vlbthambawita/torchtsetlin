@@ -72,19 +72,39 @@ def tracker(job, config):
 def evaluate(model, x, y, batch=2000):
     """Soft and thresholded accuracy (%), and statistics of the thresholded clauses."""
     lib = model.to_tsetlin()
-    soft = hard = 0
+    noisy, was_training = getattr(model, "gate_noise0", 0.0) > 0, model.training
+    model.eval()                                                # no gate noise: "soft" is the frozen training model
+    soft = hard = sampled = 0
+    fire = dict(fire1=0, fire8=0, expected=0)
     fired = torch.zeros(model.w.shape[0], dtype=torch.bool, device=x.device)
     for i in range(0, len(x), batch):
         xb, yb = x[i:i + batch], y[i:i + batch]
         soft += int((model(xb).argmax(1) == yb).sum())
         hard += int((lib.predict(xb) == yb).sum())
         fired |= (lib.evaluate_clauses(xb) > 0).any(dim=0)
+        if noisy:                                               # one sample of the gates per batch, at the starting noise
+            g, model.gate_noise = model.gate_noise, model.gate_noise0
+            model.train()
+            sampled += int((model(xb).argmax(1) == yb).sum())
+            model.eval()
+            model.gate_noise = g
+            q = model.fire_probability(xb, model.gate_noise0)   # the stochastic machine: fresh gates at every firing
+            for k, n in (("fire1", 1), ("fire8", 8)):
+                v = sum(model.votes_from(torch.bernoulli(q)) for _ in range(n))
+                fire[k] += int((v.argmax(1) == yb).sum())
+            fire["expected"] += int((model.votes_from(q).argmax(1) == yb).sum())
+    model.train(was_training)
+    extra = {}
+    if noisy:
+        p = model.include_probability(model.gate_noise0)
+        extra = dict(sampled_acc=100 * sampled / len(x), frac_undecided_gates=float(((p > 0.05) & (p < 0.95)).float().mean()),
+                     sampled_clause_len=float(p.sum(dim=1).mean()), **{f"{k}_acc": 100 * v / len(x) for k, v in fire.items()})
     length = model.clause_length().float()
     empty = length == 0
     return dict(soft_acc=100 * soft / len(x), hard_acc=100 * hard / len(x), gap=100 * (soft - hard) / len(x),
                 mean_clause_len=float(length.mean()), max_clause_len=float(length.max()),
                 frac_empty_clauses=float(empty.float().mean()),
-                frac_dead_clauses=float((~fired & ~empty).float().mean()))      # not empty, yet never match
+                frac_dead_clauses=float((~fired & ~empty).float().mean()), **extra)      # dead: not empty, yet never match
 
 
 def train_reference(job, dev, out):
@@ -161,7 +181,8 @@ def train(job, dev, out):
     torch.manual_seed(job["seed"])
     model = DiffTM(xtr.shape[1], K, job["clauses"], clause=job["clause"], max_failed_literals=job["LF"],
                    temperature=job["t"], ste_backward=job["ste_backward"], and_backward=job["and_backward"],
-                   clause_weights=job["clause_weights"], seed=job["seed"]).to(dev)
+                   clause_weights=job["clause_weights"], gate_noise=job.get("gate_noise", 0.0), seed=job["seed"]).to(dev)
+    model.gate_noise0 = model.gate_noise                        # the starting noise (the statistics use it when it is annealed)
     opt = torch.optim.Adam(model.parameters(), lr=job["lr"])
     gen = torch.Generator().manual_seed(job["seed"])
     hp = dict({k: v for k, v in job.items() if k not in ("tag", "phase")}, n_features=int(xtr.shape[1]), n_classes=K,
@@ -171,8 +192,40 @@ def train(job, dev, out):
                started=time.strftime("%Y-%m-%dT%H:%M:%S"))
     wb = tracker(job, dict(hp, env=rec["env"]))
     bs, n_tr = job["batch"], len(ytr)
-    for epoch in range(1, job["epochs"] + 1):
+    raw = None
+    if job.get("aug"):                                           # raw training images: augmented and encoded per batch
+        raw = torch.as_tensor(D.cifar_raw_train()[:n] if n else D.cifar_raw_train()).to(dev)
+        assert torch.equal(D.therm_flat(raw[:512]), xtr[:512]), "the thermometer on the device does not give the stored bits"
+    early, select = job.get("early"), job.get("select", "hard_acc")
+    ckpt_every = int(os.environ.get("DTM_CKPT", "25")) if early else 0
+    ckpt = PROG / "models" / f"{job['tag']}.pt"
+    first, elapsed, stop = 1, 0.0, None
+    if ckpt_every and ckpt.exists():                             # an interrupted long run continues from its last checkpoint
+        ck = torch.load(ckpt, map_location=dev, weights_only=False)
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        gen.set_state(ck["gen"].cpu())
+        torch.set_rng_state(ck["rng"].cpu())
+        if dev.type == "cuda" and ck.get("cuda_rng") is not None:
+            torch.cuda.set_rng_state(ck["cuda_rng"].cpu(), dev)
+        rec["curve"], first, elapsed = ck["curve"], ck["epoch"] + 1, ck["elapsed"]
+        rec["resumed_at"] = rec.get("resumed_at", []) + [ck["epoch"]]
+        del ck
+        print(f"[{job['tag']}] continuing after epoch {first - 1}", flush=True)
+
+    def save_checkpoint(epoch):
+        ckpt.parent.mkdir(exist_ok=True)
+        tmp = ckpt.with_suffix(f".tmp{os.getpid()}")
+        torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), gen=gen.get_state(), rng=torch.get_rng_state(),
+                        cuda_rng=torch.cuda.get_rng_state(dev) if dev.type == "cuda" else None,
+                        curve=rec["curve"], epoch=epoch, elapsed=elapsed), tmp)
+        tmp.replace(ckpt)
+
+    t_start = time.time()
+    for epoch in range(first, job["epochs"] + 1):
         model.train()
+        if job.get("anneal"):                                    # linearly to 0: the last epoch trains the frozen model
+            model.gate_noise = model.gate_noise0 * (1 - (epoch - 1) / max(1, job["epochs"] - 1))
         if dev.type == "cuda":
             torch.cuda.synchronize(dev)
         t0 = time.time()
@@ -181,7 +234,7 @@ def train(job, dev, out):
         correct = torch.zeros((), device=dev)
         for i in range(0, n_tr, bs):
             idx = perm[i:i + bs]
-            votes = model(xtr[idx])
+            votes = model(xtr[idx] if raw is None else D.therm_flat(D.augment(raw[idx])))
             loss = model.loss(votes, ytr[idx], job["loss"], job["tau"])
             if job["lam"]:
                 loss = loss + job["lam"] * model.expected_length()
@@ -197,7 +250,8 @@ def train(job, dev, out):
                    **evaluate(model, xev, yev))
         if split == "val":                                       # the test set every epoch, read only at the best validation epoch
             te = evaluate(model, xte, yte)
-            row.update(test_hard_acc=te["hard_acc"], test_soft_acc=te["soft_acc"])
+            row.update(test_hard_acc=te["hard_acc"], test_soft_acc=te["soft_acc"],
+                       **{f"test_{k}": te[k] for k in ("fire1_acc", "fire8_acc", "expected_acc") if k in te})
         if not np.isfinite(row["loss"]):
             raise RuntimeError(f"the loss is not finite at epoch {epoch}")
         rec["curve"].append(row)
@@ -209,23 +263,46 @@ def train(job, dev, out):
                 wb = None
         print(f"[{job['tag']}] epoch {epoch:3d} loss {row['loss']:.4f} soft {row['soft_acc']:6.2f} hard {row['hard_acc']:6.2f} "
               f"gap {row['gap']:+5.2f} | len {row['mean_clause_len']:.1f} empty {row['frac_empty_clauses']:.2f} "
-              f"dead {row['frac_dead_clauses']:.2f} | {train_s:.1f}s", flush=True)
+              f"dead {row['frac_dead_clauses']:.2f} | {train_s:.1f}s"
+              + (f" | one firing {row['fire1_acc']:.2f} expected {row['expected_acc']:.2f}" if "fire1_acc" in row else ""), flush=True)
+        if early:
+            top = max(rec["curve"], key=lambda r: r[select])     # the first epoch with the best selection value
+            hours = (elapsed + time.time() - t_start) / 3600
+            if epoch >= early["min_epochs"] and epoch - top["epoch"] >= early["patience"]:
+                stop = "patience"
+            elif hours >= early["time_cap_h"]:
+                stop = "time cap"
+            elif epoch == job["epochs"]:
+                stop = "max epochs"
+            if stop:
+                break
+        if ckpt_every and (epoch % ckpt_every == 0 or STOP.exists()):
+            elapsed, t_start = elapsed + time.time() - t_start, time.time()
+            save_checkpoint(epoch)
         if STOP.exists():
             raise KeyboardInterrupt
     last = rec["curve"][-1]
+    if early:
+        top = max(rec["curve"], key=lambda r: r[select])
+        rec.update(stop=stop, select=select, epochs_run=last["epoch"], hours=(elapsed + time.time() - t_start) / 3600,
+                   at_best={k: v for k, v in top.items() if k not in ("loss", "train_s")})
     rec.update(status="done", finished=time.strftime("%Y-%m-%dT%H:%M:%S"),
                train_s_per_epoch_mean=float(np.mean([r["train_s"] for r in rec["curve"]])),
                best_hard_acc_log_only=max(r["hard_acc"] for r in rec["curve"]),
                **{k: last[k] for k in ("soft_acc", "hard_acc", "gap", "mean_clause_len", "max_clause_len",
-                                       "frac_empty_clauses", "frac_dead_clauses", "loss")})
+                                       "frac_empty_clauses", "frac_dead_clauses", "loss", "sampled_acc",
+                                       "frac_undecided_gates", "sampled_clause_len", "fire1_acc", "fire8_acc",
+                                       "expected_acc") if k in last})
     if split == "val":
         best = max(rec["curve"], key=lambda r: r["hard_acc"])     # the first epoch with the best thresholded validation accuracy
         rec.update(test_soft_acc=last["test_soft_acc"], test_hard_acc=last["test_hard_acc"], best_epoch=best["epoch"],
                    best_val_hard_acc=best["hard_acc"], test_hard_acc_at_best=best["test_hard_acc"])
     write(rec, out)
+    ckpt.unlink(missing_ok=True)
     if wb is not None:
         try:
-            wb.summary.update({k: v for k, v in rec.items() if k not in ("curve", "hp", "env", "argv")})
+            wb.summary.update({k: v for k, v in rec.items() if k not in ("curve", "hp", "env", "argv", "at_best")})
+            wb.summary.update({f"best/{k}": v for k, v in rec.get("at_best", {}).items()})
             wb.finish()
         except Exception as e:
             print(f"[wandb] finish failed: {e}", flush=True)
