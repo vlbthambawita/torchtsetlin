@@ -35,3 +35,30 @@ python code/report.py                        # REPORT.md
 
 W&B: project `TM_ISING` (entity `simulamet_mlc`), group = phase; `ISING_WANDB=0` turns it off. The data and the
 `DiffTM` model come from `experiments/diff_tm/code` (run its `./setup.sh` once on a new machine).
+
+## Complete examples
+
+`code/full.py` (flat MNIST, done, `REPORT_mnist_full.md`) and `code/full_cifar.py` (flat CIFAR-10) train the
+Ising-coupled machine (diversity coupling 0.1) against `TsetlinMachine` and `FuzzyTsetlinMachine` with the same
+clauses, `T`, batch, data and stopping rule. W&B project `TM_ISING`; reference runs are named `REF_...` and tagged
+`REF`.
+
+CIFAR-10 (15 runs, seed 0): 1 000 / 2 000 / 4 000 clauses per class with augmentation (random crop after padding 4,
+horizontal flip), 2 000 also without it. Early stopping: any improvement of the validation accuracy restarts the
+patience of 75 epochs. Activation maps of the predictions for 8 test images at epoch 1 and every 20 epochs
+(`results/full_cifar/maps/`, W&B `activation_maps`). On the A100 server, in each of the four tmux sessions:
+
+```bash
+git pull
+cd experiments/ising_tm
+export CUDA_VISIBLE_DEVICES=<this session's GPU>
+./run_cifar_full.sh                       # one runner per GPU
+python code/full_cifar.py report          # any time: REPORT_cifar_full.md and figures/full_cifar/
+```
+
+It needs the data of `experiments/diff_tm` (`../diff_tm/setup.sh` once per machine). `ISING_TINY=1 ISING_WANDB=0
+python code/full_cifar.py run` is a dry run of the script in a minute (it writes to `results/smoke/`).
+
+Measured on an RTX 3090 (50 batches, not a result): training time per epoch about 3 s (`TsetlinMachine`), 19 s
+(Ising-coupled) and 8 s (fuzzy, s 400) at 1 000 clauses per class, twice that at 2 000; 5 to 13 GiB. The fuzzy
+machine at s 10 needs about 27 GiB per 1 000 clauses per class and is not run at 4 000 (`LIBRARY_GAPS.md`).
