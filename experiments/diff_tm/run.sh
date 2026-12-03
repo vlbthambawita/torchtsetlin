@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./env.sh
-PHASE=${1:?usage: ./run.sh <d1|d1b|d2|ab|sc> [runners] [only]}; N=${2:-1}; ONLY=${3:-}
+PHASE=${1:?usage: ./run.sh <d1|d1b|d2|ab|sc|cv|cv2> [runners] [only]}; N=${2:-1}; ONLY=${3:-}
 if [ -f STOP ]; then echo "STOP file present: remove it (rm STOP) to run again"; exit 1; fi
 [ -f .cache/data/mnist.npz ] || { echo "run ./setup.sh first"; exit 1; }
 if [ "$PHASE" = d1b ] && [ ! -f results/choice_d1.json ]; then

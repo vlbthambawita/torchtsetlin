@@ -46,6 +46,33 @@ Gate after D1 (plan, section 7): a function goes on to `d2` if its thresholded v
 within 1 pp of the standard machine at the same size (93.37 %, `experiments/fuzzy_tm`). If none does, `d2`
 has no runs and the programme ends with the D1 report. D3 and later phases are defined after `d2`.
 
+## Convolutional ste on Fashion-MNIST (phases `cv`, `cv2`)
+
+`code/convdifftm.py::ConvDiffTM` is the straight-through model with the input structure of
+`ConvTsetlinMachine`: 10x10 windows of the 28x28 image with position bits, literals `[x | NOT x]` per
+patch, a clause True iff it matches at least one patch. The forward pass is exact (the clause on
+`[w > 0]`, an AND per patch and an OR over the patches, empty clauses do not vote). The backward
+pass uses the clipped identity for the threshold, `exp(-viol)` for the AND and, for the OR, either
+`exp(-min_p viol)` (`max`: the gradient goes to the best patches) or a soft minimum (`lse`). See
+DECISIONS D8 for the empty-clause rule. It exports to `tt.ConvTsetlinMachine`; the library evaluates.
+`tests/test_convdifftm.py`: export = library model, a one-patch model = the flat `ste`, the
+gradients, the empty-clause factor, 2D Noisy XOR learned and kept after thresholding.
+
+| Phase | Runs | What |
+|---|---|---|
+| `cv` | 24 | 200 clauses per class, seed 0, 30 epochs, 5 000 training images held out: learning rate 0.003 / 0.01 / 0.03 x sparsity penalty 1e-4 / 1e-3 x OR substitute `max` / `lse` (tau 0.25) x gate noise 0 / 0.05 |
+| `cv2` | 18 | the `cv` choice (`python code/report.py --choose-cv`, best thresholded validation accuracy) at 20 / 200 / 2 000 clauses per class, 3 seeds, 60 epochs, against `ConvTsetlinMachine` trained here on the same arrays (weighted, T = 2.5 x clauses, s 5, batch 32: the reference setting of `experiments/conv_fuzzy_tm`); test accuracy at the best validation epoch |
+
+On the A100 server, after `git pull` (and `./setup.sh` if this checkout has not run it), in each of
+the four tmux sessions:
+
+```bash
+./run_conv.sh            # cv, the choice (once), cv2; 4 runners on this session's GPU
+```
+
+Expected on a 3090 (not a result): about 5 s per epoch at 200 clauses per class (1.5 GiB), 31 s at
+2 000 (14 GiB; `lse` 55 s). W&B groups `cv` and `cv2` in `TM_DIFF`.
+
 ## Run it on the A100 server: four tmux sessions, one GPU each
 
 ```bash

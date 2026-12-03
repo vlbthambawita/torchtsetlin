@@ -25,6 +25,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data as D  # noqa: E402
 import jobs as J  # noqa: E402
+from convdifftm import ConvDiffTM  # noqa: E402
 from difftm import DiffTM  # noqa: E402
 
 import torchtsetlin as tt  # noqa: E402
@@ -72,7 +73,10 @@ def tracker(job, config):
 def evaluate(model, x, y, batch=2000):
     """Soft and thresholded accuracy (%), and statistics of the thresholded clauses."""
     lib = model.to_tsetlin()
-    noisy, was_training = getattr(model, "gate_noise0", 0.0) > 0, model.training
+    batch = getattr(model, "eval_batch", batch)                 # conv: (B, P, C) bounded
+    img = getattr(model, "image", lambda t: t)                  # conv: the library model takes (B, Z, H, W)
+    noisy = getattr(model, "gate_noise0", 0.0) > 0 and getattr(model, "stochastic_eval", True)
+    was_training = model.training
     model.eval()                                                # no gate noise: "soft" is the frozen training model
     soft = hard = sampled = 0
     fire = dict(fire1=0, fire8=0, expected=0)
@@ -80,8 +84,8 @@ def evaluate(model, x, y, batch=2000):
     for i in range(0, len(x), batch):
         xb, yb = x[i:i + batch], y[i:i + batch]
         soft += int((model(xb).argmax(1) == yb).sum())
-        hard += int((lib.predict(xb) == yb).sum())
-        fired |= (lib.evaluate_clauses(xb) > 0).any(dim=0)
+        hard += int((lib.predict(img(xb)) == yb).sum())
+        fired |= (lib.evaluate_clauses(img(xb)) > 0).any(dim=0)
         if noisy:                                               # one sample of the gates per batch, at the starting noise
             g, model.gate_noise = model.gate_noise, model.gate_noise0
             model.train()
@@ -108,41 +112,60 @@ def evaluate(model, x, y, batch=2000):
 
 
 def train_reference(job, dev, out):
-    """An automata reference (TsetlinMachine or FuzzyTsetlinMachine) on the same arrays: batched
-    update() calls, test accuracy after every epoch, the last epoch reported."""
-    d = D.load(job["dataset"])
+    """An automata reference (TsetlinMachine, FuzzyTsetlinMachine or ConvTsetlinMachine) on the same
+    arrays: batched update() calls, accuracy after every epoch, the last epoch reported. With
+    ``val`` the per-epoch number is the validation accuracy and the test accuracy is recorded next
+    to it; the record also holds the test accuracy at the best validation epoch."""
+    d = D.load(job["dataset"], val=job.get("val", False))
     n = job.get("subset")
     t = lambda k: torch.as_tensor(d[k][:n] if n else d[k]).to(dev)  # noqa: E731
     xtr, ytr, xte, yte = t("x_train"), t("y_train"), t("x_test"), t("y_test")
+    val = bool(job.get("val"))
+    xev, yev = (t("x_val"), t("y_val")) if val else (xte, yte)
     K = int(max(d["y_train"].max(), d["y_test"].max())) + 1
     torch.manual_seed(job["seed"])
+    img = lambda x: x  # noqa: E731
     if job["model"] == "tm":
         model = tt.TsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"]).to(dev)
+    elif job["model"] == "ctm":
+        shape = tuple(job["input_shape"])
+        img = lambda x: x.reshape(x.shape[0], *shape)  # noqa: E731
+        model = tt.ConvTsetlinMachine(K, job["clauses"], T=job["T"], s=job["s"], patch_size=job["patch_size"],
+                                      position_encoding=job["position_encoding"], input_shape=shape,
+                                      weighted=job["weighted"]).to(dev)
     else:
         model = tt.FuzzyTsetlinMachine(xtr.shape[1], K, job["clauses"], T=job["T"], s=job["s"],
                                        max_failed_literals=job["LF"], max_included_literals=job["L"]).to(dev)
     gen = torch.Generator().manual_seed(job["seed"])
-    hp = dict({k: v for k, v in job.items() if k not in ("tag", "phase")}, n_features=int(xtr.shape[1]), n_classes=K,
-              clauses_total=model.n_clauses_total, n_train=len(ytr), eval_split="test", exported_class=type(model).__name__)
+    hp = dict({k: v for k, v in job.items() if k not in ("tag", "phase")}, n_features=int(model.n_features), n_classes=K,
+              clauses_total=model.n_clauses_total, n_train=len(ytr), eval_split="val" if val else "test",
+              exported_class=type(model).__name__)
     rec = dict(tag=job["tag"], phase=job["phase"], hp=hp, env=environment(dev), argv=sys.argv, status="running", curve=[],
                started=time.strftime("%Y-%m-%dT%H:%M:%S"))
     wb = tracker(job, dict(hp, env=rec["env"]))
+
+    def accuracy(x, y):
+        with torch.no_grad():
+            return 100 * sum(int((model.predict(img(x[i:i + 2000])) == y[i:i + 2000]).sum()) for i in range(0, len(y), 2000)) / len(y)
+
     for epoch in range(1, job["epochs"] + 1):
         model.train()
         t0 = time.time()
         perm = torch.randperm(len(ytr), generator=gen).to(dev)
         for i in range(0, len(ytr), job["batch"]):
             idx = perm[i:i + job["batch"]]
-            model.update(xtr[idx], ytr[idx])
+            model.update(img(xtr[idx]), ytr[idx])
         if dev.type == "cuda":
             torch.cuda.synchronize(dev)
         train_s = time.time() - t0
         model.eval()
-        with torch.no_grad():
-            acc = 100 * sum(int((model.predict(xte[i:i + 2000]) == yte[i:i + 2000]).sum()) for i in range(0, len(yte), 2000)) / len(yte)
+        acc = accuracy(xev, yev)
         length = model.include_count.float()
         row = dict(epoch=epoch, hard_acc=acc, soft_acc=acc, gap=0.0, mean_clause_len=float(length.mean()),
                    max_clause_len=float(length.max()), frac_empty_clauses=float((length == 0).float().mean()), train_s=train_s)
+        if val:
+            row.update(test_hard_acc=accuracy(xte, yte))
+            row["test_soft_acc"] = row["test_hard_acc"]
         rec["curve"].append(row)
         if wb is not None:
             try:
@@ -151,13 +174,18 @@ def train_reference(job, dev, out):
                 print(f"[wandb] log failed: {e}", flush=True)
                 wb = None
         if epoch % 10 == 0 or epoch == job["epochs"]:
-            print(f"[{job['tag']}] epoch {epoch:3d} test {acc:6.2f} | len {row['mean_clause_len']:.1f} | {train_s:.1f}s", flush=True)
+            print(f"[{job['tag']}] epoch {epoch:3d} {'val' if val else 'test'} {acc:6.2f} | len {row['mean_clause_len']:.1f} | {train_s:.1f}s", flush=True)
         if STOP.exists():
             raise KeyboardInterrupt
     last = rec["curve"][-1]
     rec.update(status="done", finished=time.strftime("%Y-%m-%dT%H:%M:%S"), hard_acc=last["hard_acc"], soft_acc=last["soft_acc"],
                gap=0.0, mean_clause_len=last["mean_clause_len"], frac_empty_clauses=last["frac_empty_clauses"],
                train_s_per_epoch_mean=float(np.mean([r["train_s"] for r in rec["curve"]])))
+    if val:
+        best = max(rec["curve"], key=lambda r: r["hard_acc"])     # the first epoch with the best validation accuracy
+        rec.update(test_soft_acc=last["test_soft_acc"], test_hard_acc=last["test_hard_acc"], best_epoch=best["epoch"],
+                   best_val_hard_acc=best["hard_acc"], test_hard_acc_at_best=best["test_hard_acc"],
+                   mean_clause_len_at_best=best["mean_clause_len"])
     write(rec, out)
     if wb is not None:
         try:
@@ -179,9 +207,16 @@ def train(job, dev, out):
     xte, yte = t("x_test"), t("y_test")
     K = int(max(d["y_train"].max(), d["y_test"].max())) + 1
     torch.manual_seed(job["seed"])
-    model = DiffTM(xtr.shape[1], K, job["clauses"], clause=job["clause"], max_failed_literals=job["LF"],
-                   temperature=job["t"], ste_backward=job["ste_backward"], and_backward=job["and_backward"],
-                   clause_weights=job["clause_weights"], gate_noise=job.get("gate_noise", 0.0), seed=job["seed"]).to(dev)
+    common = dict(clause=job["clause"], max_failed_literals=job["LF"], temperature=job["t"], ste_backward=job["ste_backward"],
+                  and_backward=job["and_backward"], clause_weights=job["clause_weights"], gate_noise=job.get("gate_noise", 0.0),
+                  seed=job["seed"])
+    if job.get("conv"):                                          # phases cv / cv2: the convolutional straight-through model
+        torch.backends.cuda.matmul.allow_tf32 = True            # 0 / 1 operands and integer sums below 2^24: exact in TF32
+        model = ConvDiffTM(tuple(job["input_shape"]), K, job["clauses"], patch_size=job["patch_size"],
+                           position_encoding=job["position_encoding"], or_backward=job["or_backward"],
+                           or_tau=job["or_tau"], **common).to(dev)
+    else:
+        model = DiffTM(xtr.shape[1], K, job["clauses"], **common).to(dev)
     model.gate_noise0 = model.gate_noise                        # the starting noise (the statistics use it when it is annealed)
     opt = torch.optim.Adam(model.parameters(), lr=job["lr"])
     gen = torch.Generator().manual_seed(job["seed"])
@@ -296,7 +331,8 @@ def train(job, dev, out):
     if split == "val":
         best = max(rec["curve"], key=lambda r: r["hard_acc"])     # the first epoch with the best thresholded validation accuracy
         rec.update(test_soft_acc=last["test_soft_acc"], test_hard_acc=last["test_hard_acc"], best_epoch=best["epoch"],
-                   best_val_hard_acc=best["hard_acc"], test_hard_acc_at_best=best["test_hard_acc"])
+                   best_val_hard_acc=best["hard_acc"], test_hard_acc_at_best=best["test_hard_acc"],
+                   mean_clause_len_at_best=best["mean_clause_len"])
     write(rec, out)
     ckpt.unlink(missing_ok=True)
     if wb is not None:
@@ -337,7 +373,9 @@ def main():
     out_dir = PROG / "results" / ("smoke" if a.phase == "smoke" else "runs")
     out_dir.mkdir(parents=True, exist_ok=True)
     todo = [j for j in J.jobs(a.phase) if a.only in j["tag"]]
-    if a.phase in ("d1b", "d2") and not J.jobs(a.phase):
+    if a.phase in ("d1b", "d2", "cv2") and not J.jobs(a.phase):
+        if a.phase == "cv2":
+            sys.exit("cv2 has no runs: it needs results/choice_cv.json (python code/report.py --choose-cv after cv)")
         sys.exit(f"{a.phase} has no runs: it needs results/choice_d1.json (python code/report.py --choose after d1)"
                  + (", and at least one function that passes the gate" if a.phase == "d2" else ""))
     done = failed = 0

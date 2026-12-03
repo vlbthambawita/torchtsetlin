@@ -133,7 +133,10 @@ def smoke():
     out = [job("smoke", "xor", fn, 0, epochs=3) for fn in FUNCTIONS]
     out += [job("smoke", "mnist", fn, 0, val=True, LF=lf, epochs=1) for fn, lf in variants()]
     out += [job("smoke", "fmnist", "ste", 0, epochs=1), job("smoke", "cifar10", "ste", 0, val=True, epochs=2, clauses=20),
-            dict(ref_job("tm", "mnist", 20, 0), phase="smoke", epochs=2), dict(ref_job("fuzzy", "fmnist", 20, 0), phase="smoke", epochs=2)]
+            dict(ref_job("tm", "mnist", 20, 0), phase="smoke", epochs=2), dict(ref_job("fuzzy", "fmnist", 20, 0), phase="smoke", epochs=2),
+            dict(cv_job("cv", 0.01, 1e-4, "max", 1.0, 0.0, 20, 0, 1), phase="smoke"),
+            dict(cv_job("cv", 0.01, 1e-4, "lse", 0.25, 0.05, 20, 0, 1), phase="smoke"),
+            dict(ctm_job(20, 0), phase="smoke", epochs=2)]
     return [dict(j, tag="smoke_" + j["tag"], subset=4000) for j in out]
 
 
@@ -195,7 +198,66 @@ def sc():
     return out
 
 
-PHASES = dict(d1=d1, d1b=d1b, d2=d2, smoke=smoke, ab=ab, sc=sc)
+# ---------------------------------------------------------------------------- cv / cv2: convolutional ste, Fashion-MNIST
+# ConvDiffTM (code/convdifftm.py): the straight-through clause on 10x10 windows with position bits (the
+# layout of ConvTsetlinMachine; the window and the bits of experiments/conv_fuzzy_tm), exported to
+# ConvTsetlinMachine and evaluated by the library. cv: a sweep at 200 clauses per class on the
+# validation split (5 000 training images held out), seed 0; python code/report.py --choose-cv picks the
+# setting with the best thresholded validation accuracy. cv2: that setting at 20 / 200 / 2 000 clauses
+# per class, 3 seeds, against ConvTsetlinMachine trained in this harness on the same arrays, both
+# reported as the test accuracy at the best validation epoch (and at the last epoch).
+CHOICE_CV = PROG / "results" / "choice_cv.json"
+CONV = dict(conv=True, input_shape=[1, 28, 28], patch_size=10, position_encoding=True)
+CV_SWEEP = dict(lr=(0.003, 0.01, 0.03), lam=(1e-4, 1e-3), orb=(("max", 1.0), ("lse", 0.25)), noise=(0.0, 0.05))
+CV_T, CV_EPOCHS, CV_BATCH = 0.5, 30, 128
+CV2_CLAUSES, CV2_EPOCHS = (20, 200, 2000), 60
+# ConvTsetlinMachine: the reference setting of experiments/conv_fuzzy_tm e2 (weighted, T = 2.5 x clauses, s 5, batch 32)
+CTM_SET = dict(weighted=True, T_per_clause=2.5, s=5.0, batch=32)
+if TINY:
+    CV_SWEEP = dict(lr=(0.01,), lam=(1e-4,), orb=(("max", 1.0),), noise=(0.0, 0.05))
+    CV_EPOCHS, CV2_CLAUSES, CV2_EPOCHS = 2, (20,), 2
+
+
+def cv_job(phase, lr, lam, orb, tau, g, clauses, seed, epochs):
+    j = job(phase, "fmnist", "ste", seed, val=True, t=CV_T, lr=lr, lam=lam, clauses=clauses, epochs=epochs, batch=CV_BATCH)
+    tag = (f"{phase}_" + j["tag"].replace("_val_", f"_{orb}" + (f"{tau:g}" if orb == "lse" else "") + (f"_g{g:g}" if g else "") + "_val_"))
+    return dict(j, **CONV, tag=tag, arm="conv-ste", or_backward=orb, or_tau=tau, gate_noise=g, anneal=False)
+
+
+def cv():
+    return [cv_job("cv", lr, lam, orb, tau, g, DATA["fmnist"]["clauses"] if not TINY else 20, 0, CV_EPOCHS)
+            for lr in CV_SWEEP["lr"] for lam in CV_SWEEP["lam"] for orb, tau in CV_SWEEP["orb"] for g in CV_SWEEP["noise"]]
+
+
+def choice_cv():
+    try:
+        return json.loads(CHOICE_CV.read_text())
+    except FileNotFoundError:
+        return None
+
+
+def ctm_job(clauses, seed):
+    p = CTM_SET
+    j = dict(tag=f"cv2_ref_ctm_fmnist_c{clauses}_s{seed}", phase="cv2", model="ctm", dataset="fmnist", clauses=clauses,
+             seed=seed, val=True, epochs=CV2_EPOCHS, batch=p["batch"], clause="ctm", T=p["T_per_clause"] * clauses, s=p["s"],
+             weighted=p["weighted"], **{k: v for k, v in CONV.items() if k != "conv"})
+    return dict(j, subset=3000) if TINY else j
+
+
+def cv2():
+    ch = choice_cv()
+    if ch is None:
+        return []
+    c = ch["setting"]
+    out = []
+    for n in CV2_CLAUSES:
+        for s in SEEDS:
+            out += [cv_job("cv2", c["lr"], c["lam"], c["or_backward"], c["or_tau"], c["gate_noise"], n, s, CV2_EPOCHS),
+                    ctm_job(n, s)]
+    return out
+
+
+PHASES = dict(d1=d1, d1b=d1b, d2=d2, smoke=smoke, ab=ab, sc=sc, cv=cv, cv2=cv2)
 
 
 def jobs(phase):
@@ -242,7 +304,20 @@ def table():
           "accuracy for a stochastic arm, the thresholded accuracy for a control (noise 0). Reported: test accuracy at the "
           "selected epoch for one firing, 8 firings, the expected machine and the frozen model. Checkpoints every "
           "`DTM_CKPT` epochs (25) in `models/`; an interrupted run continues from its last one.", "",
-          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b", "d2", "ab", "sc")]
+          "## cv: convolutional ste on Fashion-MNIST (sweep)", "",
+          f"`ConvDiffTM` (code/convdifftm.py), 10x10 windows with position bits, adaptive Gaussian threshold bits, "
+          f"{DATA['fmnist']['clauses']} clauses per class, 5 000 training images held out, seed 0, {CV_EPOCHS} epochs, batch "
+          f"{CV_BATCH}, temperature {CV_T:g}: learning rate {list(CV_SWEEP['lr'])} x sparsity penalty {list(CV_SWEEP['lam'])} x "
+          f"OR substitute {[o if o == 'max' else f'{o} (tau {t:g})' for o, t in CV_SWEEP['orb']]} x gate noise "
+          f"{list(CV_SWEEP['noise'])} (frozen model evaluated). Thresholded validation accuracy at the last epoch decides "
+          "(`python code/report.py --choose-cv`).", "",
+          "## cv2: convolutional ste against ConvTsetlinMachine", "",
+          f"The cv choice at {list(CV2_CLAUSES)} clauses per class, seeds {list(SEEDS)}, {CV2_EPOCHS} epochs, validation split as in "
+          f"cv. Reference: `ConvTsetlinMachine` on the same arrays and windows, {'weighted, ' if CTM_SET['weighted'] else ''}"
+          f"T = {CTM_SET['T_per_clause']:g} x clauses, s {CTM_SET['s']:g}, batch {CTM_SET['batch']}, {CV2_EPOCHS} epochs (the "
+          "setting of `experiments/conv_fuzzy_tm` e2). Reported: test accuracy at the best validation epoch, and at the last. "
+          + ("Not chosen yet." if choice_cv() is None else f"Chosen: {choice_cv()['setting']}"), "",
+          "| Phase | Runs |", "|---|---|"] + [f"| {p} | {len(jobs(p))} |" for p in ("d1", "d1b", "d2", "ab", "sc", "cv", "cv2")]
     return "\n".join(L) + "\n"
 
 

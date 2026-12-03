@@ -1,5 +1,7 @@
 """REPORT.md from results/runs/*.json; ``--choose`` also writes results/choice_d1.json (per clause
-function, the MNIST sweep setting with the best thresholded validation accuracy) for phase d1b."""
+function, the MNIST sweep setting with the best thresholded validation accuracy) for phase d1b;
+``--choose-cv`` writes results/choice_cv.json (the cv sweep setting with the best thresholded
+validation accuracy) for phase cv2."""
 import json
 import statistics as st
 import sys
@@ -135,6 +137,50 @@ def sc_tables():
     return L
 
 
+def cv_tables():
+    """Convolutional ste on Fashion-MNIST: the sweep (cv) and the comparison with ConvTsetlinMachine (cv2).
+    Returns the lines and the cv choice (None until the sweep is complete)."""
+    rows = [(j, rec(j["tag"])) for j in J.jobs("cv")]
+    done = [(j, r) for j, r in rows if r is not None]
+    if not done:
+        return [], None
+    L = ["## Convolutional ste on Fashion-MNIST: sweep (phase `cv`)", "",
+         f"`ConvDiffTM`, 10x10 windows with position bits, {done[0][0]['clauses']} clauses per class, seed 0, "
+         f"{done[0][0]['epochs']} epochs, 5 000 training images held out. Validation accuracy in % at the last epoch, best first. "
+         "Hard = the thresholded model exported to `ConvTsetlinMachine` and evaluated by the library.", "",
+         "| Learning rate | Sparsity penalty | OR substitute | Gate noise | Hard | Soft | Literals per clause | Empty | Dead | "
+         "Train s/epoch |", "|" + "---|" * 10]
+    for j, r in sorted(done, key=lambda t: -t[1]["hard_acc"]):
+        orb = j["or_backward"] + (f" (tau {j['or_tau']:g})" if j["or_backward"] == "lse" else "")
+        L.append(f"| {j['lr']:g} | {j['lam']:g} | {orb} | {j['gate_noise']:g} | {r['hard_acc']:.2f} | {r['soft_acc']:.2f} | "
+                 f"{r['mean_clause_len']:.1f} | {r['frac_empty_clauses']:.2f} | {r['frac_dead_clauses']:.2f} | "
+                 f"{r['train_s_per_epoch_mean']:.1f} |")
+    L.append(f"\n{len(done)} of {len(rows)} runs done.")
+    choice = None
+    if len(done) == len(rows):
+        j, r = max(done, key=lambda t: t[1]["hard_acc"])
+        choice = dict(lr=j["lr"], lam=j["lam"], or_backward=j["or_backward"], or_tau=j["or_tau"], gate_noise=j["gate_noise"],
+                      val_hard_acc=r["hard_acc"])
+    g = defaultdict(list)
+    for j in J.jobs("cv2"):
+        r = rec(j["tag"])
+        if r is not None:
+            g[(j["clauses"], j["model"])].append(r)
+    if g:
+        L += ["", "## Convolutional ste against ConvTsetlinMachine, Fashion-MNIST (phase `cv2`)", "",
+              "Test accuracy in % at the best validation epoch and at the last epoch, mean ± standard deviation (runs). "
+              "Differentiable rows: the thresholded model. `ConvTsetlinMachine`: trained here on the same arrays and windows.", "",
+              "| Clauses per class | Model | Test at best validation | Test at last epoch | Best validation | Best epoch | "
+              "Literals per clause (best epoch) | Train s/epoch |", "|" + "---|" * 8]
+        for (n, m), rs in sorted(g.items()):
+            L.append(f"| {n} | {'ConvDiffTM ste' if m == 'diff' else 'ConvTsetlinMachine'} | "
+                     f"{ms([r['test_hard_acc_at_best'] for r in rs])} | {ms([r['test_hard_acc'] for r in rs])} | "
+                     f"{ms([r['best_val_hard_acc'] for r in rs])} | {ms([float(r['best_epoch']) for r in rs], 0)} | "
+                     f"{ms([r['mean_clause_len_at_best'] for r in rs], 1)} | {ms([r['train_s_per_epoch_mean'] for r in rs], 1)} |")
+        L.append(f"\n{sum(len(v) for v in g.values())} of {len(J.jobs('cv2'))} runs done.")
+    return L, choice
+
+
 def main():
     n = len(list(J.RESULTS.glob("*.json")))
     L = ["# Differentiable Tsetlin machine prototype", "",
@@ -187,8 +233,15 @@ def main():
     L += [""] + d2_tables()
     L += [""] + ab_tables()
     L += [""] + sc_tables()
+    cvl, cv_choice = cv_tables()
+    L += [""] + cvl
     (J.PROG / "REPORT.md").write_text("\n".join(L) + "\n")
     print(f"REPORT.md written from {n} records")
+    if "--choose-cv" in sys.argv:
+        if cv_choice is None:
+            sys.exit("the cv sweep is not complete: no choice written")
+        J.CHOICE_CV.write_text(json.dumps(dict(source="cv", setting=cv_choice), indent=1) + "\n")
+        print("choice for cv2:", cv_choice)
     if "--choose" in sys.argv:
         if len(settings) < len(J.variants()):
             sys.exit(f"the MNIST sweep is not complete ({len(settings)} of {len(J.variants())} functions): no choice written")

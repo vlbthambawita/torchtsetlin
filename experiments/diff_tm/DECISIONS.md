@@ -34,3 +34,21 @@ therefore uses tolerance 1 for every function; D1 measures tolerance 8 on MNIST.
 
 **D7. W&B.** One project, `TM_DIFF` (user, 2026-11-30), group = phase. Smoke runs are logged only with
 `DTM_WANDB_SMOKE=1`.
+
+**D8. The convolutional model trains with the prediction rule for empty clauses (2026-12-03).**
+`ConvDiffTM` (phases `cv`, `cv2`) first used the flat model's learning rule (an empty clause outputs 1
+while training). On Fashion-MNIST at 200 clauses per class 4-10 % of the clauses stayed empty, and
+their constant votes, which the export to `ConvTsetlinMachine` drops, differ by class: after 2 epochs
+the trained model was at 83 % on the validation split, the thresholded one at 26 %, and adding the
+empty clauses' votes back gave 83 % exactly. So the conv model trains with the rule it is deployed
+with (empty = 0, `train_empty_value=False`): the forward pass is then the exported model, with no
+threshold gap. That alone let empty clauses die: an empty clause outputs 0 while its AND surrogate
+`exp(-viol)` already reads 1, so a positive clause asked to fire was pushed to exclude more literals,
+left the clipped identity's window and froze (the positive half of 4 of 10 classes after one
+epoch). The surrogate is therefore multiplied by `1 - exp(-(n_included - min_p viol))` (the included
+literals that are True in the best patch), whose gradient raises the literals that are True in the
+best patches (Type I feedback for an empty clause). The factor passes only gradients that raise it:
+two-sided, "become empty" was a cheap way to output 0 (70 % empty clauses after 5 epochs). With it:
+no empty clauses, no gap, 84.7 % thresholded validation accuracy after 5 epochs (a check of the
+code, not a result). The flat model is unchanged (its `ste` runs had no empty clauses).
+`tests/test_convdifftm.py` pins the forward pass, the gradients and the one-sided factor.

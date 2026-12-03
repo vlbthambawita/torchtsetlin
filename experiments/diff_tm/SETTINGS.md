@@ -37,6 +37,14 @@ Logistic noise of scale g on every weight before the threshold while training: t
 
 3-level colour thermometer, seed 0, batch 128, [1000, 2000, 4000] clauses per class, with and without augmentation (random crop after padding 4 and horizontal flip on the raw image, encoded again per batch). Arms (arm, noise scale): `ste` 0, `ste` 0.05, `ste-sig` 0.125, `graft` 0, `graft` 0.25. Early stopping: patience 75, min_epochs 75, max_epochs 1000, time_cap_h 96.0. Selection on the validation split: the expected machine's accuracy for a stochastic arm, the thresholded accuracy for a control (noise 0). Reported: test accuracy at the selected epoch for one firing, 8 firings, the expected machine and the frozen model. Checkpoints every `DTM_CKPT` epochs (25) in `models/`; an interrupted run continues from its last one.
 
+## cv: convolutional ste on Fashion-MNIST (sweep)
+
+`ConvDiffTM` (code/convdifftm.py), 10x10 windows with position bits, adaptive Gaussian threshold bits, 200 clauses per class, 5 000 training images held out, seed 0, 30 epochs, batch 128, temperature 0.5: learning rate [0.003, 0.01, 0.03] x sparsity penalty [0.0001, 0.001] x OR substitute ['max', 'lse (tau 0.25)'] x gate noise [0.0, 0.05] (frozen model evaluated). Thresholded validation accuracy at the last epoch decides (`python code/report.py --choose-cv`).
+
+## cv2: convolutional ste against ConvTsetlinMachine
+
+The cv choice at [20, 200, 2000] clauses per class, seeds [0, 1, 2], 60 epochs, validation split as in cv. Reference: `ConvTsetlinMachine` on the same arrays and windows, weighted, T = 2.5 x clauses, s 5, batch 32, 60 epochs (the setting of `experiments/conv_fuzzy_tm` e2). Reported: test accuracy at the best validation epoch, and at the last. Not chosen yet.
+
 | Phase | Runs |
 |---|---|
 | d1 | 114 |
@@ -44,3 +52,5 @@ Logistic noise of scale g on every weight before the threshold while training: t
 | d2 | 76 |
 | ab | 189 |
 | sc | 30 |
+| cv | 24 |
+| cv2 | 0 |
