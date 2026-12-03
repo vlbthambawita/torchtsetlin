@@ -304,8 +304,9 @@ the `convtm` team.
 Experiment code finds this checkout as `TORCHTSETLIN_DIR`, else the sibling `../torchtsetlin` of the plans
 repository (`REPO` / `REPO_DIR` in the code: `data/`, `src/`, `tests/`, provenance, `pip install -e`), and
 other programmes through `PLANS` / `PLANS_DIR` (the plans root, which holds `experiments/`). Servers
-therefore need both repositories cloned side by side. Locally, `experiments` here is a git-ignored symlink
-to the plans checkout so that old absolute paths (venv shebangs, launch scripts) keep working.
+therefore need both repositories cloned side by side. There is no `experiments` folder or link here; a
+venv built before the move carries the old path in its scripts (rewrite it, as was done locally on
+2026-12-03, or rebuild the venv).
 
 ## Plans and ideas
 
