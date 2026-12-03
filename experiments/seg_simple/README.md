@@ -157,6 +157,38 @@ holds the commit size of every epoch (`commit`). AdaBatch also rescales the lear
 a Tsetlin machine has no learning rate, so only the batch schedule is taken over. The schedule lives in the
 harness (`code/models.py`, `commit_size`); the library is not changed.
 
+## Phase `v085` (torchtsetlin >= 0.8.5, added 2026-12-03)
+
+A separate, self-contained script (`v085.py`, runner `run_v085.sh`, not part of the queue above): the model of
+`simple_train.py` and of the main cell `n400.k3` (64 px, patch 3, 400 clauses per class, T = 80, s = 10, 8 position
+bits per axis, weighted clauses, commits of 128 pixels), trained through `tt.Trainer` with early stopping on the
+validation mIoU (patience 30, at most 300 epochs) and the best model restored for the test split. It uses the
+0.8.5 fixes: custom metrics `polyp_iou` / `polyp_dice` that see only the pixels the built-in metrics score (#50),
+`load_segmentation_boolean` for the Boolean planes (#37), and rule files whose position names are the bounds the
+encoder uses (#44). The other 0.8.5 fixes (#36, #45, #48) do not touch this model: it uses the default
+`padding="same"` with an odd patch and single-label targets.
+
+| Arm | Training data |
+|---|---|
+| `base` | the 700 training images as they are |
+| `aug` | a fresh random symmetry of the square (4 rotations x flip) per image and epoch, the same for image and mask |
+| `band` | the 1-pixel boundary band of every training mask set to `ignore_index` (no feedback on edge pixels); validation and test masks are complete |
+| `aug_band` | both |
+
+4 arms x 3 seeds = 12 runs. About 27 s per epoch on an RTX 3090 in the smoke test (two epochs, not results), so at
+most 2.3 h per run; with early stopping expect well under that.
+
+```bash
+./run_v085.sh 0 0        # tmux session 1: slot 0 on GPU 0
+./run_v085.sh 1 3        # tmux session 2: slot 1 on GPU 3
+./run_v085.sh 2 1        # tmux session 3: slot 2 on GPU 1
+python v085.py --list    # jobs, slots, which are done
+```
+
+Two runners per GPU: `./run_v085.sh <slot> <gpu> 6` with slots 0 to 5. Records: `results/v085/<tag>.json` (config,
+per-epoch history, best epoch, validation and test metrics at the best epoch) and `results/v085/<tag>.rules.txt`
+(top clauses per class with their position region); best models in `models/v085/`. W&B is not used.
+
 ## Several runners per GPU
 
 A dense run needs about 1 GiB of GPU memory and its time is set by the number of small commits, not by the
