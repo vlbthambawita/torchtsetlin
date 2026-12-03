@@ -81,6 +81,12 @@ class _DenseMixin:
         if isinstance(padding, str):
             if padding != "same":
                 raise ValueError("padding must be 'same' or an int / (ph, pw) pair")
+            if self.patch_size[0] % 2 == 0 or self.patch_size[1] % 2 == 0:
+                raise ValueError(
+                    f"padding='same' needs an odd patch_size, got {self.patch_size}: a symmetric "
+                    "padding cannot keep the input resolution for an even kernel. Use an odd "
+                    "kernel, or an explicit (ph, pw) padding with targets on the output grid"
+                )
             self.padding = (self.patch_size[0] // 2, self.patch_size[1] // 2)
         else:
             self.padding = _pair(padding)
@@ -189,6 +195,22 @@ class _DenseMixin:
         return max(1, min(xb.shape[0], budget // per_image))
 
     # ---- encoding -----------------------------------------------------------------
+    def _position_thresholds(self, n_positions: int, device: Optional[torch.device] = None) -> Tensor:
+        """Float thresholds of the position bits of one axis: bit ``k`` reads
+        ``coord > thr[k]``. ``0 .. n-2`` at full resolution, evenly spread over the
+        coordinate range when ``position_encoding`` is an integer."""
+        n = self._n_position_bits(n_positions)
+        if self.position_bits is None:
+            return torch.arange(n, device=device, dtype=torch.float32)
+        return torch.linspace(0, n_positions - 1, n + 2, device=device)[1:-1]
+
+    def _position_names(self, Py: int, Px: int) -> List[str]:
+        """Names of the position bits, ``y>t`` / ``x>t`` with the integer bound the bit
+        encodes (``coord > thr`` equals ``coord > floor(thr)`` on integer coordinates)."""
+        names = [f"y>{int(t)}" for t in torch.floor(self._position_thresholds(Py)).tolist()]
+        names += [f"x>{int(t)}" for t in torch.floor(self._position_thresholds(Px)).tolist()]
+        return names
+
     def _position_bits_table(self, Py: int, Px: int, device: torch.device) -> Tensor:
         """``(P, n_y + n_x)`` thermometer bits for every patch position (row-major).
 
@@ -202,14 +224,8 @@ class _DenseMixin:
             return cached[2]
 
         def bits(n_positions: int) -> Tensor:
-            n = self._n_position_bits(n_positions)
             coords = torch.arange(n_positions, device=device, dtype=torch.float32)
-            if n == 0:
-                return coords.new_zeros(n_positions, 0, dtype=torch.bool)
-            if self.position_bits is None:
-                thr = torch.arange(n, device=device, dtype=torch.float32)
-            else:
-                thr = torch.linspace(0, n_positions - 1, n + 2, device=device)[1:-1]
+            thr = self._position_thresholds(n_positions, device)
             return coords.unsqueeze(1) > thr.unsqueeze(0)
 
         ybits, xbits = bits(Py), bits(Px)
@@ -249,20 +265,42 @@ class _DenseMixin:
             raise ValueError("segmentation targets must be a label map shaped (B, H, W)")
         if ym.shape[0] != n:
             raise ValueError(f"x has {n} images but y has {ym.shape[0]} label maps")
+        return self._to_output_grid(ym).reshape(n, -1)
+
+    def _patch_centres(self, device: torch.device) -> Tuple[Tensor, Tensor]:
+        """Input rows and columns of the centre pixel of every patch, ``(Py,)`` and ``(Px,)``.
+
+        The patch at output row ``i`` reads rows ``i*sh - ph .. i*sh - ph + kh - 1``; its
+        centre is row ``i*sh + kh//2 - ph``.
+        """
+        _, H, W = self.input_shape  # type: ignore[misc]
+        Py, Px = self._grid(H, W)
+        (kh, kw), (sh, sw), (ph, pw) = self.patch_size, self.stride, self.padding
+        r0, c0 = kh // 2 - ph, kw // 2 - pw
+        if r0 < 0 or c0 < 0 or r0 + (Py - 1) * sh > H - 1 or c0 + (Px - 1) * sw > W - 1:
+            raise ValueError(
+                f"patch centres fall outside the {H}x{W} image (patch_size={self.patch_size}, "
+                f"stride={self.stride}, padding={self.padding}), so input-resolution targets "
+                f"cannot be mapped; pass targets on the output grid {(Py, Px)}"
+            )
+        rows = torch.arange(Py, device=device) * sh + r0
+        cols = torch.arange(Px, device=device) * sw + c0
+        return rows, cols
+
+    def _to_output_grid(self, y: Tensor) -> Tensor:
+        """``(..., H, W)`` or ``(..., Py, Px)`` target map -> ``(..., Py, Px)``: an
+        input-resolution map is sampled at the pixel each patch is centred on."""
         Py, Px = self.output_shape()
-        if tuple(ym.shape[1:]) != (Py, Px):
-            _, H, W = self.input_shape  # type: ignore[misc]
-            if tuple(ym.shape[1:]) == (H, W):
-                # Full-resolution labels for a strided output grid: take the label of the
-                # pixel each patch is centred on.
-                sh, sw = self.stride
-                ym = ym[:, :: sh, :: sw][:, :Py, :Px]
-            else:
-                raise ValueError(
-                    f"label map is {tuple(ym.shape[1:])}, expected {(Py, Px)} (output grid) "
-                    f"or {(H, W)} (input resolution)"
-                )
-        return ym.reshape(n, Py * Px)
+        if tuple(y.shape[-2:]) == (Py, Px):
+            return y
+        _, H, W = self.input_shape  # type: ignore[misc]
+        if tuple(y.shape[-2:]) != (H, W):
+            raise ValueError(
+                f"label map is {tuple(y.shape[-2:])}, expected {(Py, Px)} (output grid) "
+                f"or {(H, W)} (input resolution)"
+            )
+        rows, cols = self._patch_centres(y.device)
+        return y.index_select(-2, rows).index_select(-1, cols)
 
     def _valid_mask(self, y_flat: Tensor) -> Optional[Tensor]:
         if self.ignore_index is None:
@@ -358,9 +396,7 @@ class _DenseMixin:
             f"p[{z},{i - oy:+d},{j - ox:+d}]" for z in range(Z) for i in range(kh) for j in range(kw)
         ]
         if self.position_encoding:
-            Py, Px = self._grid(H, W)
-            names += [f"y>{k}" for k in range(self._n_position_bits(Py))]
-            names += [f"x>{k}" for k in range(self._n_position_bits(Px))]
+            names += self._position_names(*self._grid(H, W))
         return names
 
     def pixel_feature_names(self, row: int, col: int) -> List[str]:
@@ -381,9 +417,7 @@ class _DenseMixin:
             f"p[{z},{y0 + i},{x0 + j}]" for z in range(Z) for i in range(kh) for j in range(kw)
         ]
         if self.position_encoding:
-            Py, Px = self._grid(H, W)
-            names += [f"y>{k}" for k in range(self._n_position_bits(Py))]
-            names += [f"x>{k}" for k in range(self._n_position_bits(Px))]
+            names += self._position_names(*self._grid(H, W))
         return names
 
     def clause_patch(self, clause: int) -> Tensor:
@@ -414,10 +448,7 @@ class _DenseMixin:
             n = self._n_position_bits(n_positions)
             pos = mask[offset : offset + n]
             neg = mask[Fn + offset : Fn + offset + n]
-            if self.position_bits is None:
-                thr = torch.arange(n, device=mask.device, dtype=torch.float32)
-            else:
-                thr = torch.linspace(0, n_positions - 1, n + 2, device=mask.device)[1:-1]
+            thr = self._position_thresholds(n_positions, mask.device)
             lo, hi = 0, n_positions - 1
             if bool(pos.any()):  # coord > thr  ->  coord >= floor(thr) + 1
                 lo = int(torch.floor(thr[pos]).max().item()) + 1
@@ -460,7 +491,10 @@ class SegmentationTsetlinMachine(_DenseMixin, TsetlinMachine):
         s: specificity.
         patch_size: ``(kh, kw)`` neighbourhood each pixel is classified from.
         stride: output-grid stride (``1`` keeps the input resolution).
-        padding: ``"same"`` (default) or an explicit ``(ph, pw)`` pair.
+        padding: ``"same"`` (default, odd ``patch_size`` only) or an explicit ``(ph, pw)``
+            pair. Input-resolution targets are sampled at the pixel each patch is centred
+            on; when the padding exceeds the patch radius those centres leave the image and
+            targets must be given on the output grid ``(Py, Px)``.
         position_encoding: ``False``, ``True`` (one thermometer bit per output row/column) or
             an ``int`` giving the number of bits per axis. Position literals let clauses
             specialise by location — on scenes with a stable layout (a horizon, a scanner
@@ -631,12 +665,9 @@ class CoalescedSegmentationTsetlinMachine(_DenseMixin, CoalescedTsetlinMachine):
             yb = yb.unsqueeze(0)
         if yb.dim() != 4 or yb.shape[0] != n or yb.shape[1] != self.n_outputs:
             raise ValueError(f"multi-label targets must be shaped ({n}, {self.n_outputs}, H, W)")
-        Py, Px = self.output_shape()
-        if tuple(yb.shape[2:]) != (Py, Px):
-            sh, sw = self.stride
-            yb = yb[:, :, ::sh, ::sw][:, :, :Py, :Px]
+        yb = self._to_output_grid(yb)
         # (B, K, Py, Px) -> (B, P, K) so that y_t[sl].reshape(-1, K) is the folded target.
-        return yb.permute(0, 2, 3, 1).reshape(n, Py * Px, self.n_outputs)
+        return yb.permute(0, 2, 3, 1).reshape(n, -1, self.n_outputs)
 
     def _select_feedback(
         self, votes: Tensor, y: Tensor, clause_out: Tensor

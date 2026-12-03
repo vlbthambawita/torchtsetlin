@@ -117,10 +117,13 @@ accuracy once the model can already separate the classes.
 
 ### `stride` and `padding`
 
-`padding="same"` with `stride=1` (the defaults) keep the input resolution. A larger stride
-produces a coarser output grid; full-resolution label maps are subsampled to it
-automatically, so you can pass `(B, H, W)` labels either way. `model.output_shape()` reports
-the grid.
+`padding="same"` with `stride=1` (the defaults) keep the input resolution; it needs an odd
+`patch_size`, since a symmetric padding cannot keep the resolution for an even kernel. A
+larger stride or a smaller padding produces a coarser output grid; full-resolution label maps
+are sampled at the pixel each patch is centred on, so you can pass `(B, H, W)` labels either
+way. When the padding exceeds the patch radius (`padding > patch_size // 2`) the outer patch
+centres lie outside the image and the labels must be given on the output grid.
+`model.output_shape()` reports the grid.
 
 ## Metrics
 

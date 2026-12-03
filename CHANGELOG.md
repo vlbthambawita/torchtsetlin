@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8.4 (2026-12-03)
+
+**Fix: full-resolution segmentation targets are sampled at the patch centres** (issue #36).
+Input-resolution label maps (and multi-label masks) were mapped to the output grid with
+`y[::sh, ::sw]` from pixel 0, which is the patch centre only when `padding == patch_size // 2`.
+With any other padding (e.g. `padding=0`) the models learned from, and the `Trainer` scored
+against, labels shifted by `patch_size // 2 - padding` pixels; such models should be retrained
+and their metrics are not comparable. Targets are now taken at the centre pixel of each patch.
+When the padding exceeds the patch radius the outer centres leave the image and input-sized
+targets raise a `ValueError` (was a reshape crash); pass targets on the output grid. Multi-label
+masks of a wrong size now raise as single-label maps do. The default `padding="same"` with an
+odd kernel is unchanged for any stride.
+
+**Fix: `padding="same"` rejects an even `patch_size`** (issue #45). It produced an output grid
+one row/column larger than the input, so `update` failed with a reshape error. It now raises a
+`ValueError` at construction; use an odd kernel or an explicit padding.
+
+**Fix: position literals of segmentation models are named by the thresholds they encode**
+(issue #44). With an integer `position_encoding` the bits use evenly spread thresholds, but
+`clause_expression` / `default_feature_names` / `pixel_feature_names` printed `y>k` with the bit
+index `k`. Names now give the bound the model evaluates and agree with `clause_region`. Only
+printed names change; `position_encoding=True` is unaffected.
+
+**Fix: `Trainer` custom metrics on segmentation models.** Single-label models: custom metrics
+no longer receive pixels equal to the model's `ignore_index` (issue #50), so they see the same
+pixels as the built-in metrics; custom metrics computed before on data with ignored pixels are
+not comparable. Multi-label models: custom metrics were silently skipped (issue #48) and are
+now called with `(N, K)` bool predictions and targets, so `val_<name>` reaches the logs and the
+callbacks that monitor it.
+
+**Fix: `load_segmentation_boolean` reads each sample once** (issue #37). It indexed the
+dataset twice per sample, so with random joint transforms the image and the mask came from two
+different draws (misaligned pairs), and deterministic datasets were decoded twice.
+
 ## 0.8.3 (2026-11-30)
 
 **Fix: `metrics.boundary_f1` with `ignore_index` no longer reads the prediction at ignored

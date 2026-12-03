@@ -225,3 +225,98 @@ def test_viz_smoke():
     tt.viz.plot_conv_clause(c, 0)
     tt.viz.plot_conv_clauses(c, [0, 1, 2, 3], ncols=2)
     matplotlib.pyplot.close("all")
+
+
+# --------------------------------------------- segmentation custom metrics (#48, #50)
+def test_segmentation_custom_metrics_skip_ignored_pixels():
+    m = tt.SegmentationTsetlinMachine(2, 2, T=2, patch_size=1, input_shape=(1, 2, 2), ignore_index=255)
+    seen = {}
+
+    def custom(p, y):
+        seen["pred"], seen["y"] = p.clone(), y.clone()
+        return float((p == y).float().mean())
+
+    t = tt.Trainer(m, verbose=False, metrics={"custom_acc": custom})
+    y = torch.tensor([[[0, 0], [255, 255]]])
+    out = t.evaluate((torch.zeros(1, 1, 2, 2), y))
+    assert out["custom_acc"] == out["pixel_accuracy"] == 1.0
+    assert seen["y"].tolist() == [0, 0]
+
+    plain = tt.SegmentationTsetlinMachine(2, 2, T=2, patch_size=1, input_shape=(1, 2, 2))
+    t2 = tt.Trainer(plain, verbose=False, metrics={"custom_acc": custom})
+    t2.evaluate((torch.zeros(1, 1, 2, 2), torch.tensor([[[0, 0], [1, 1]]])))
+    assert seen["y"].tolist() == [0, 0, 1, 1]
+
+
+def test_multilabel_segmentation_custom_metrics_reach_the_logs(device):
+    m = tt.CoalescedSegmentationTsetlinMachine(
+        2, 4, T=2, multi_label=True, patch_size=1, input_shape=(1, 2, 2)).to(device)
+    seen = {}
+
+    def custom(p, y):
+        seen["shapes"] = (tuple(p.shape), tuple(y.shape), p.dtype, y.dtype, p.device)
+        return float((p == y).float().mean())
+
+    stopper = tt.EarlyStopping(monitor="val_custom", patience=1, mode="max")
+    t = tt.Trainer(m, verbose=False, metrics={"custom": custom}, callbacks=[stopper])
+    x = torch.zeros(3, 1, 2, 2, dtype=torch.bool, device=device)
+    y = torch.zeros(3, 2, 2, 2, dtype=torch.bool, device=device)
+    out = t.evaluate((x, y))
+    assert out["custom"] == out["hamming_accuracy"]
+    assert seen["shapes"][:4] == ((12, 2), (12, 2), torch.bool, torch.bool)
+    assert seen["shapes"][4].type == device.type
+    hist = t.fit((x, y), epochs=4, val_data=(x, y))
+    assert all(v is not None for v in hist["val_custom"])
+    assert stopper.best_epoch >= 0  # the callback saw the monitored value
+
+
+# ------------------------------------------------------- segmentation loader (#37)
+class _ChangingPairs(torch.utils.data.Dataset):
+    """Every access returns a new, internally consistent pair (value = call count)."""
+
+    def __init__(self, n=5, extra=False):
+        self.n, self.extra, self.calls = n, extra, []
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, i):
+        self.calls.append(i)
+        v = len(self.calls)
+        out = (torch.full((3, 2, 2), v, dtype=torch.uint8), torch.full((1, 2, 2), v, dtype=torch.uint8))
+        return out + ({"meta": i},) if self.extra else out
+
+
+def test_segmentation_loader_reads_each_sample_once_and_keeps_pairs_aligned():
+    pytest.importorskip("torchvision")
+    from torchtsetlin.data import load_segmentation_boolean
+
+    ds = _ChangingPairs()
+    x, y = load_segmentation_boolean(ds, encoder=lambda t: t)
+    assert ds.calls == [0, 1, 2, 3, 4]
+    assert torch.equal((x[:, 0, 0, 0] * 255).round().long(), y[:, 0, 0])
+    ds = _ChangingPairs()
+    load_segmentation_boolean(ds, encoder=lambda t: t, max_samples=3)
+    assert ds.calls == [0, 1, 2]
+    x, y = load_segmentation_boolean(_ChangingPairs(n=2, extra=True), encoder=lambda t: t)
+    assert x.shape == (2, 3, 2, 2) and y.shape == (2, 2, 2)
+
+
+def test_segmentation_loader_resizes_and_remaps():
+    pytest.importorskip("torchvision")
+    from torchtsetlin.data import load_segmentation_boolean
+
+    class Pairs(torch.utils.data.Dataset):
+        def __len__(self):
+            return 2
+
+        def __getitem__(self, i):
+            mask = torch.zeros(1, 8, 8, dtype=torch.uint8)
+            mask[:, :, 4:] = 3
+            mask[:, 0, 0] = 7
+            return torch.zeros(3, 8, 8, dtype=torch.uint8), mask
+
+    x, y = load_segmentation_boolean(Pairs(), size=4, remap={0: 0, 3: 1})
+    assert x.shape[0] == 2 and tuple(x.shape[2:]) == (4, 4) and y.shape == (2, 4, 4)
+    assert set(y.unique().tolist()) <= {0, 1, 255}
+    assert set(y[:, :, 2:].unique().tolist()) == {1}

@@ -636,3 +636,126 @@ def test_rejects_bad_labels(device):
         m.update(x, torch.full((2, 8, 8), 7, dtype=torch.long, device=device))
     with pytest.raises(ValueError, match="label maps"):
         m.update(x, torch.zeros(3, 8, 8, dtype=torch.long, device=device))
+
+
+# ------------------------------------------------------------- target geometry (#36, #45)
+_GEOMETRIES = [
+    (3, 1, 1), (3, 2, 1), (5, 1, 2), (3, 1, 0), (3, 2, 0), (5, 2, 1), (1, 1, 0),
+    ((3, 5), 1, (0, 1)), ((5, 3), (2, 1), (2, 0)), (2, 1, 0), (3, (1, 2), 0),
+]
+
+
+def _centre_labels_by_unfold(y_img, patch_size, stride, padding):
+    """Label of the centre pixel each patch reads, from the encoder's own unfold geometry."""
+    kh, kw = tt.models.conv._pair(patch_size)
+    cols = torch.nn.functional.unfold(
+        y_img.double()[None, None], kernel_size=(kh, kw), stride=stride, padding=padding
+    )  # (1, kh*kw, P)
+    return cols[0, (kh // 2) * kw + kw // 2].long()
+
+
+@pytest.mark.parametrize("cls", ["single", "coalesced"])
+@pytest.mark.parametrize("patch_size, stride, padding", _GEOMETRIES)
+def test_full_resolution_targets_follow_the_patch_centres(cls, patch_size, stride, padding):
+    H, W = 9, 11
+    kw = dict(patch_size=patch_size, stride=stride, padding=padding, input_shape=(1, H, W))
+    if cls == "single":
+        m = tt.SegmentationTsetlinMachine(H * W, 2, T=2, **kw)
+    else:
+        m = tt.CoalescedSegmentationTsetlinMachine(H * W, 4, T=2, **kw)
+    y = torch.arange(H * W).reshape(1, H, W)
+    got = m._coerce_targets(y, 1, torch.device("cpu")).reshape(-1)
+    assert torch.equal(got, _centre_labels_by_unfold(y[0], patch_size, stride, padding))
+
+
+def test_valid_padding_samples_centres_not_corners():
+    m = tt.SegmentationTsetlinMachine(25, 2, T=2, patch_size=3, padding=0, input_shape=(1, 5, 5))
+    y = torch.arange(25).reshape(1, 5, 5)
+    got = m._coerce_targets(y, 1, torch.device("cpu")).reshape(3, 3)
+    assert torch.equal(got, y[0, 1:4, 1:4])
+
+
+def test_multilabel_full_resolution_targets_follow_the_patch_centres():
+    m = tt.CoalescedSegmentationTsetlinMachine(
+        2, 4, T=2, multi_label=True, patch_size=3, padding=0, input_shape=(1, 5, 5))
+    y = torch.zeros(1, 2, 5, 5, dtype=torch.bool)
+    y[0, 0, 1, 1] = True  # centre of patch (0, 0)
+    y[0, 1, 0, 0] = True  # a corner: no patch is centred there
+    got = m._coerce_targets(y, 1, torch.device("cpu"))  # (1, P, K)
+    assert got.shape == (1, 9, 2)
+    assert bool(got[0, 0, 0]) and int(got[..., 0].sum()) == 1
+    assert int(got[..., 1].sum()) == 0
+    with pytest.raises(ValueError, match="label map"):
+        m._coerce_targets(torch.zeros(1, 2, 4, 4, dtype=torch.bool), 1, torch.device("cpu"))
+
+
+def test_output_grid_targets_are_unchanged():
+    m = tt.SegmentationTsetlinMachine(9, 2, T=2, patch_size=3, padding=0, input_shape=(1, 5, 5))
+    y = torch.arange(9).reshape(1, 3, 3)
+    assert torch.equal(m._coerce_targets(y, 1, torch.device("cpu")), y.reshape(1, 9))
+
+
+def test_centres_outside_the_image_are_rejected(device):
+    m = tt.SegmentationTsetlinMachine(2, 4, T=2, patch_size=3, padding=2, input_shape=(1, 9, 9)).to(device)
+    x = torch.zeros(1, 1, 9, 9, dtype=torch.bool, device=device)
+    with pytest.raises(ValueError, match="outside"):
+        m.update(x, torch.zeros(1, 9, 9, dtype=torch.long, device=device))
+    assert m.output_shape() == (11, 11)
+    m.update(x, torch.zeros(1, 11, 11, dtype=torch.long, device=device))  # output grid works
+
+
+@pytest.mark.parametrize("patch_size", [2, 4, (2, 3), (3, 2)])
+@pytest.mark.parametrize("cls", [tt.SegmentationTsetlinMachine, tt.CoalescedSegmentationTsetlinMachine])
+def test_same_padding_rejects_even_kernels(cls, patch_size):
+    with pytest.raises(ValueError, match="odd patch_size"):
+        cls(2, 4, T=2, patch_size=patch_size, input_shape=(1, 4, 4))
+    m = cls(2, 4, T=2, patch_size=patch_size, padding=0, input_shape=(1, 4, 4))  # explicit is fine
+    assert m.output_shape()[0] <= 4
+
+
+# ------------------------------------------------------------------ position names (#44)
+def _parse_bound(name):
+    axis, t = name.split(">")
+    return axis, int(t)
+
+
+@pytest.mark.parametrize("bits, shape", [(2, (1, 10, 10)), (2, (1, 8, 8)), (3, (1, 7, 12)), (True, (1, 6, 9))])
+def test_position_names_match_the_encoded_bits(bits, shape):
+    m = tt.SegmentationTsetlinMachine(2, 2, T=2, patch_size=1, position_encoding=bits, input_shape=shape)
+    Py, Px = m.output_shape()
+    table = m._position_bits_table(Py, Px, torch.device("cpu"))
+    names = m.default_feature_names()[1:]
+    assert m.pixel_feature_names(0, 0)[1:] == names
+    assert len(names) == table.shape[1]
+    ys = torch.arange(Py).repeat_interleave(Px)
+    xs = torch.arange(Px).repeat(Py)
+    for k, name in enumerate(names):
+        axis, t = _parse_bound(name)
+        coord = ys if axis == "y" else xs
+        assert torch.equal(table[:, k], coord > t), name
+
+
+@pytest.mark.parametrize("bits", [2, 3, True])
+def test_printed_position_rules_agree_with_clause_region(bits):
+    m = tt.SegmentationTsetlinMachine(2, 2, T=2, patch_size=1, position_encoding=bits, input_shape=(1, 10, 8))
+    Fn = int(m.n_features)
+    names = m.default_feature_names()
+    Py, Px = m.output_shape()
+    for k in range(1, Fn):
+        axis, t = _parse_bound(names[k])
+        n_pos = Py if axis == "y" else Px
+        for negated in (False, True):
+            m.ta_state.zero_()
+            m.ta_state[0, k + (Fn if negated else 0)] = m.n_states
+            m._refresh_include()
+            expected = (0, t) if negated else (t + 1, n_pos - 1)
+            assert m.clause_region(0)[axis] == expected, (names[k], negated)
+    m.ta_state.zero_()
+    m.ta_state[0, 1] = m.n_states
+    m._refresh_include()
+    assert names[1] in m.clause_expression(0)
+
+
+def test_full_resolution_position_names_are_unchanged():
+    m = tt.SegmentationTsetlinMachine(2, 2, T=2, patch_size=1, position_encoding=True, input_shape=(1, 4, 3))
+    assert m.default_feature_names()[1:] == ["y>0", "y>1", "y>2", "x>0", "x>1"]

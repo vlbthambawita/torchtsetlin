@@ -61,6 +61,9 @@ class Trainer:
         metrics: extra metrics ``{name: fn(votes_or_pred, y) -> float}`` computed on
             validation / test data in addition to the defaults (accuracy for classification,
             MAE/RMSE/R² for regression, Hamming/subset accuracy for multi-label).
+            Segmentation metrics receive flat pixel tensors: ``(N,)`` predicted and target
+            labels for single-label models, with pixels equal to the model's
+            ``ignore_index`` removed, and ``(N, K)`` bool tensors for multi-label models.
         batch_size: default batch size when ``fit`` receives tensors or a ``Dataset``.
         eval_batch_size: batch size for evaluation (defaults to ``4 * batch_size``).
         verbose: print one line per epoch.
@@ -332,6 +335,7 @@ class Trainer:
         if self._seg_multi_label:
             sums = torch.zeros(4, dtype=M.wide_float(self.device), device=self.device)  # tp, fp, fn, correct
             total = 0.0
+            ml_pred, ml_y = [], []
             for x, y in self._batches(data, bs, shuffle=False):
                 x, y = self._move(x, y)
                 pred = self.model.predict(x).permute(0, 2, 3, 1).reshape(-1, K)
@@ -339,13 +343,21 @@ class Trainer:
                 sums += torch.stack([(pred & tgt).sum(), (pred & ~tgt).sum(), (~pred & tgt).sum(),
                                      (pred == tgt).sum()])
                 total += float(pred.numel())
+                if self.extra_metrics:
+                    ml_pred.append(pred)
+                    ml_y.append(tgt)
             tp, fp, fn, correct = sums.tolist()  # one readback for the whole evaluation
             precision = tp / max(tp + fp, 1.0)
             recall = tp / max(tp + fn, 1.0)
-            return {
+            out_ml: Dict[str, float] = {
                 "hamming_accuracy": correct / max(total, 1.0),
                 "micro_f1": 2 * precision * recall / max(precision + recall, 1e-12),
             }
+            if self.extra_metrics:  # (N, K) bool predictions and targets, N = B * Py * Px
+                pred_all, y_all = torch.cat(ml_pred), torch.cat(ml_y)
+                for name, fn_ in self.extra_metrics.items():
+                    out_ml[name] = float(fn_(pred_all, y_all))
+            return out_ml
         cm = torch.zeros(K, K, dtype=torch.long, device=self.device)
         extra_pred, extra_y = [], []
         for x, y in self._batches(data, bs, shuffle=False):
@@ -354,6 +366,9 @@ class Trainer:
             tgt = self._seg_targets(y, x.shape[0]).reshape(-1)
             cm += M.segmentation_confusion_matrix(pred, tgt, n_classes=K, ignore_index=ignore)
             if self.extra_metrics:
+                if ignore is not None:  # custom metrics see the pixels the built-in ones score
+                    keep = tgt != ignore
+                    pred, tgt = pred[keep], tgt[keep]
                 extra_pred.append(pred)
                 extra_y.append(tgt)
         ious = M.iou_from_confusion(cm)

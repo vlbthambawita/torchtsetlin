@@ -462,7 +462,9 @@ def load_segmentation_boolean(
     Args:
         dataset: an instantiated torchvision segmentation dataset, e.g.
             ``VOCSegmentation(root, image_set="train", download=True)`` or
-            ``Cityscapes(root, split="train", target_type="semantic")``.
+            ``Cityscapes(root, split="train", target_type="semantic")``. Each sample is
+            read once, so a dataset with random joint transforms yields one consistent
+            image/mask draw per sample (the result is still a fixed in-memory set).
         encoder: maps a float image batch ``(N, 3, H, W)`` in ``[0, 1]`` to Boolean planes.
             Defaults to a :class:`~torchtsetlin.data.ColorThermometerEncoder` with ``n_bits``
             levels per channel, which keeps the ordering between intensities.
@@ -489,7 +491,8 @@ def load_segmentation_boolean(
     n = len(dataset) if max_samples is None else min(len(dataset), int(max_samples))
     imgs, masks = [], []
     for i in range(n):
-        img, mask = dataset[i][0], dataset[i][1]
+        sample = dataset[i]  # one access: a random joint transform is drawn once per pair
+        img, mask = sample[0], sample[1]
         if hw is not None:
             img = VF.resize(img, list(hw))
             mask = VF.resize(mask, list(hw), interpolation=VF.InterpolationMode.NEAREST)
