@@ -482,10 +482,19 @@ def load_segmentation_boolean(
     Returns:
         ``(x_bool, labels)`` with ``x_bool`` ``(N, Z, H, W)`` and ``labels`` ``(N, H, W)``.
     """
-    try:
-        from torchvision.transforms import functional as VF
-    except ImportError as e:  # pragma: no cover
-        raise ImportError("torchvision is required for load_segmentation_boolean") from e
+    _vf = None
+
+    def vf():  # torchvision is needed only to resize or to convert PIL images
+        nonlocal _vf
+        if _vf is None:
+            try:
+                from torchvision.transforms import functional as VF
+            except ImportError as e:  # pragma: no cover
+                raise ImportError(
+                    "torchvision is required by load_segmentation_boolean to resize or read PIL images"
+                ) from e
+            _vf = VF
+        return _vf
 
     hw = None if size is None else ((size, size) if isinstance(size, int) else tuple(size))
     n = len(dataset) if max_samples is None else min(len(dataset), int(max_samples))
@@ -494,10 +503,10 @@ def load_segmentation_boolean(
         sample = dataset[i]  # one access: a random joint transform is drawn once per pair
         img, mask = sample[0], sample[1]
         if hw is not None:
-            img = VF.resize(img, list(hw))
-            mask = VF.resize(mask, list(hw), interpolation=VF.InterpolationMode.NEAREST)
-        img_t = img if isinstance(img, Tensor) else VF.pil_to_tensor(img)
-        mask_t = mask if isinstance(mask, Tensor) else VF.pil_to_tensor(mask)
+            img = vf().resize(img, list(hw))
+            mask = vf().resize(mask, list(hw), interpolation=vf().InterpolationMode.NEAREST)
+        img_t = img if isinstance(img, Tensor) else vf().pil_to_tensor(img)
+        mask_t = mask if isinstance(mask, Tensor) else vf().pil_to_tensor(mask)
         imgs.append(img_t.float() / 255.0)
         masks.append(mask_t.squeeze(0).long())
     x = torch.stack(imgs)

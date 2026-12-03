@@ -287,8 +287,15 @@ class _ChangingPairs(torch.utils.data.Dataset):
         return out + ({"meta": i},) if self.extra else out
 
 
+def _skip_without_torchvision():
+    # A torchvision built for another torch raises RuntimeError on import, not ImportError.
+    try:
+        import torchvision  # noqa: F401
+    except Exception as e:  # pragma: no cover - depends on the environment
+        pytest.skip(f"torchvision unusable: {e}")
+
+
 def test_segmentation_loader_reads_each_sample_once_and_keeps_pairs_aligned():
-    pytest.importorskip("torchvision")
     from torchtsetlin.data import load_segmentation_boolean
 
     ds = _ChangingPairs()
@@ -303,7 +310,7 @@ def test_segmentation_loader_reads_each_sample_once_and_keeps_pairs_aligned():
 
 
 def test_segmentation_loader_resizes_and_remaps():
-    pytest.importorskip("torchvision")
+    _skip_without_torchvision()
     from torchtsetlin.data import load_segmentation_boolean
 
     class Pairs(torch.utils.data.Dataset):

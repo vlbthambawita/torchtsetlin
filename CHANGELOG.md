@@ -32,7 +32,8 @@ callbacks that monitor it.
 
 **Fix: `load_segmentation_boolean` reads each sample once** (issue #37). It indexed the
 dataset twice per sample, so with random joint transforms the image and the mask came from two
-different draws (misaligned pairs), and deterministic datasets were decoded twice.
+different draws (misaligned pairs), and deterministic datasets were decoded twice. It now
+imports torchvision only to resize or to read PIL images, so tensor datasets load without it.
 
 ## 0.8.3 (2026-11-30)
 
