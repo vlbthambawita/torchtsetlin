@@ -130,13 +130,14 @@ class TsetlinMachine(TsetlinMachineBase):
         """Class probabilities ``(B, n_classes)``.
 
         ``method="linear"`` uses the calibrated score of Abeyrathna et al.,
-        ``p_k ∝ (1 + v_k/T)/2``; ``method="softmax"`` applies a softmax to ``v/T``.
+        ``p_k ∝ (1 + v_k/T)/2`` (uniform when every class is at ``-T``, see
+        :func:`torchtsetlin.functional.linear_proba_from_votes`); ``method="softmax"``
+        applies a softmax to ``v/T``.
         """
         votes = self.forward(x).clamp(-self.T, self.T)  # probabilities live on [-T, T]
         if method == "softmax":
             return F.predict_proba_from_votes(votes, self.T, temperature)
-        p = 0.5 * (1.0 + votes / self.T)
-        return p / p.sum(dim=1, keepdim=True).clamp_min(1e-12)
+        return F.linear_proba_from_votes(votes, self.T)
 
     def confidence(self, x) -> Tensor:
         """Confidence of the winning class in ``[0, 1]``: ``(v_max + T) / (2T)``."""

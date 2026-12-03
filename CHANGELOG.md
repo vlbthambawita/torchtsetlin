@@ -16,6 +16,26 @@ reshape error. Even patches are now padded like PyTorch's `padding="same"` (`(pa
 before, `patch // 2` after), so the output has the documented shape and agrees with
 `output_size`. Odd patches are unchanged.
 
+**Fix: `Trainer.evaluate` / `Trainer.predict` leave the model in the mode it was in** (issue #41).
+`evaluate` (and the segmentation branch of `predict`) ended with an unconditional
+`model.train()`, so evaluating an `eval()`-mode model switched it to training mode and changed
+its later predictions (empty clauses vote while learning). The other `predict` branches left a
+training model in `eval()`. Both now restore the caller's mode, also when they raise. Training
+is unaffected: `fit` sets `train()` every epoch and `update` does not depend on the mode.
+
+**Fix: linear `predict_proba` is a distribution when every class is at `-T`** (issue #42). The
+linear mapping `(1 + v/T)/2` is 0 for every class at or below `-T`, and such rows came back as
+all zeros. They now get the uniform distribution; every other row is unchanged. The mapping
+is the new `functional.linear_proba_from_votes`, used by `TsetlinMachine` (and its conv
+variants) and multi-class `CoalescedTsetlinMachine`; multi-label per-output probabilities and
+`method="softmax"` are unchanged.
+
+**Fix: dropout masks follow the model to another device** (issue #43). `model.to(device)` moved
+the sampled literal-dropout mask only for `literals="positive"`/`"negated"` and never moved
+the clause-dropout mask, so with `drop_granularity="epoch"` the next update after a
+CPU/CUDA move failed with a device mismatch. Both masks now move with the model, keeping the
+epoch's sampled pattern.
+
 ## 0.8.5 (2026-12-03)
 
 Same changes as 0.8.4, which was tagged but never published (its test run failed on the CI

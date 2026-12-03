@@ -108,14 +108,16 @@ class CoalescedTsetlinMachine(TsetlinMachineBase):
         return votes.argmax(dim=1)
 
     def predict_proba(self, x, method: str = "linear", temperature: float = 1.0) -> Tensor:
-        """Probabilities: per-output ``(1 + v/T)/2`` (multi-label) or normalised over classes."""
+        """Probabilities: per-output ``(1 + v/T)/2`` (multi-label) or normalised over classes
+        (uniform when every class is at ``-T``, see
+        :func:`torchtsetlin.functional.linear_proba_from_votes`)."""
         votes = self.forward(x).clamp(-self.T, self.T)  # probabilities live on [-T, T]
         p = 0.5 * (1.0 + votes / self.T)
         if self.multi_label:
             return p
         if method == "softmax":
             return F.predict_proba_from_votes(votes, self.T, temperature)
-        return p / p.sum(dim=1, keepdim=True).clamp_min(1e-12)
+        return F.linear_proba_from_votes(votes, self.T)
 
     def confidence(self, x) -> Tensor:
         return F.confidence_from_votes(self.forward(x), self.T)

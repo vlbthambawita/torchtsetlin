@@ -587,6 +587,24 @@ def test_trainer_segmentation(device):
     assert trainer.predict(x).shape == (60, 16, 16)
 
 
+@pytest.mark.parametrize("start_training", [False, True])
+def test_trainer_segmentation_keeps_the_model_mode(start_training):
+    """Issue #41: the segmentation branches of evaluate / predict always ended in train()."""
+    x, y = make_segmentation_shapes(8, size=12, seed=0)
+    m = tt.SegmentationTsetlinMachine(3, n_clauses=20, T=10, s=5.0, patch_size=3, n_states=100)
+    trainer = tt.Trainer(m, batch_size=4, verbose=False)
+    trainer.fit((x, y), epochs=1)
+    m.train(start_training)
+    before = m(x)
+    trainer.evaluate((x, y))
+    assert m.training is start_training
+    trainer.predict(x)
+    assert m.training is start_training
+    trainer.predict(x, return_votes=True)
+    assert m.training is start_training
+    assert torch.equal(m(x), before)
+
+
 def test_trainer_segmentation_multilabel(device):
     x, y = make_segmentation_shapes(40, size=16, seed=0, device=device)
     masks = torch.stack([(y == 1), (y == 2)], dim=1)

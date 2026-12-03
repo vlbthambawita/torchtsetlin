@@ -351,3 +351,27 @@ def test_bitplane_encoder_honours_channel_dim():
     # 2-D input is tabular and ignores channel_dim
     tab = torch.tensor([[9, 3]])
     assert torch.equal(BitPlaneEncoder(4, channel_dim=-1)(tab), BitPlaneEncoder(4)(tab))
+
+
+@pytest.mark.parametrize("start_training", [False, True])
+def test_trainer_evaluate_and_predict_keep_the_model_mode(start_training):
+    """Issue #41: evaluate / predict left the model in train() mode whatever it was in."""
+    m = tt.TsetlinMachine(1, 2, 2, T=1)
+    m.ta_state[3, 0] = m.n_states  # an empty clause and a matching negative one: modes differ
+    m._refresh_include()
+    m.train(start_training)
+    x, y = torch.ones(1, 1), torch.zeros(1, dtype=torch.long)
+    before = m(x)
+    trainer = tt.Trainer(m, verbose=False)
+    for call in (
+        lambda: trainer.evaluate((x, y)),
+        lambda: trainer.predict(x),
+        lambda: trainer.predict(x, return_votes=True),
+        lambda: trainer.predict((x, y)),
+    ):
+        call()
+        assert m.training is start_training
+        assert torch.equal(m(x), before)
+    with pytest.raises(ValueError):
+        trainer.evaluate((torch.ones(1, 5), y))  # wrong feature count
+    assert m.training is start_training

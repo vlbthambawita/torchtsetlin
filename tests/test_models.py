@@ -402,7 +402,9 @@ def test_predict_proba_and_confidence_still_use_the_vote_margin(device):
     m, x, _ = _trained_small_T(device)
     v = m(x).clamp(-m.T, m.T)
     p = 0.5 * (1.0 + v / m.T)
-    assert torch.allclose(m.predict_proba(x), p / p.sum(dim=1, keepdim=True).clamp_min(1e-12))
+    mass = p.sum(dim=1, keepdim=True)
+    expected = torch.where(mass > 0, p / mass.clamp_min(1e-12), torch.full_like(p, 0.5))  # issue #42
+    assert torch.allclose(m.predict_proba(x), expected)
     assert float(m.confidence(x).max()) <= 1.0
 
 
@@ -668,3 +670,64 @@ def test_fused_cuda_commits_learn_and_track_caches(compiled, monkeypatch, triton
         inc = model.ta_state >= model.n_states
         assert torch.equal(model.include, inc.to(model.include.dtype))
         assert torch.equal(model.include_count, inc.sum(dim=1).to(model.include_count.dtype))
+
+
+def test_linear_predict_proba_is_a_distribution_when_every_class_saturates():
+    """Issue #42: every class at -T gave an all-zero row instead of a distribution."""
+    x = torch.ones(1, 1)
+    m = tt.TsetlinMachine(1, 2, 2, T=1).eval()
+    m.ta_state[[1, 3], 0] = m.n_states  # only the two negative clauses match
+    m._refresh_include()
+    assert m(x).tolist() == [[-1.0, -1.0]]
+    assert m.predict_proba(x).tolist() == [[0.5, 0.5]]
+
+    c = tt.CoalescedTsetlinMachine(1, 3, 2, T=1).eval()
+    c.weights.fill_(-1)  # both clauses vote against every class
+    c.ta_state[:, 0] = c.n_states
+    c._refresh_include()
+    assert (c(x) <= -1).all()
+    p = c.predict_proba(x)
+    assert torch.allclose(p, torch.full((1, 3), 1 / 3))
+    # multi-label probabilities are per output: 0 stays valid there
+    ml = tt.CoalescedTsetlinMachine(1, 3, 2, T=1, multi_label=True).eval()
+    ml.load_state_dict(c.state_dict())
+    assert ml.predict_proba(x).tolist() == [[0.0, 0.0, 0.0]]
+
+
+def test_linear_proba_from_votes_keeps_rows_with_mass():
+    T = 4.0
+    v = torch.tensor([[-4.0, -6.0, -5.0], [3.0, -2.0, 0.0], [-4.0, -3.0, 9.0]])
+    p = tt.functional.linear_proba_from_votes(v, T)
+    assert torch.isfinite(p).all() and torch.allclose(p.sum(dim=1), torch.ones(3))
+    assert torch.allclose(p[0], torch.full((3,), 1 / 3))
+    q = 0.5 * (1 + v[1:].clamp(-T, T) / T)
+    assert torch.equal(p[1:], q / q.sum(dim=1, keepdim=True))  # the old formula, unchanged
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="device migration needs CUDA")
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"drop_clause_p": 0.5},
+        {"drop_literal_p": 0.5},
+        {"drop_clause_p": 0.5, "drop_literal_p": 0.5, "literals": "positive"},
+    ],
+)
+def test_epoch_dropout_masks_follow_the_model_across_devices(kw):
+    """Issue #43: epoch dropout masks stayed on the old device after model.to()."""
+    m = tt.TsetlinMachine(2, 2, 4, T=2, drop_granularity="epoch", **kw)
+    m.resample_dropout()
+    clause = None if m._clause_active is None else m._clause_active.clone()
+    literal = None if m._literal_active is None else m._literal_active.clone()
+    for dev in ("cuda", "cpu"):
+        m.to(dev)
+        for mask, sampled in ((m._clause_active, clause), (m._literal_active, literal)):
+            if sampled is not None:
+                assert mask.device.type == dev and mask.dtype == sampled.dtype
+                assert torch.equal(mask.cpu(), sampled)  # moved, not resampled
+        if m.literal_allowed is not None:
+            assert m.literal_allowed.device.type == dev
+        m.update(torch.ones(2, 2, device=dev), torch.zeros(2, dtype=torch.long, device=dev))
+        # updates of an epoch-dropout model must not resample: the masks are still the epoch's
+        if clause is not None:
+            assert torch.equal(m._clause_active.cpu(), clause)

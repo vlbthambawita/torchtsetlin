@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
 import time
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 import torch
 from torch import Tensor
@@ -240,16 +241,30 @@ class Trainer:
         self._call("on_train_end", logs)
         return self.history
 
-    @torch.no_grad()
-    def predict(self, data: DataLike, batch_size: Optional[int] = None, return_votes: bool = False) -> Tensor:
-        """Predictions (or vote sums with ``return_votes=True``) for a dataset / tensors."""
+    @contextlib.contextmanager
+    def _eval_mode(self) -> Iterator[None]:
+        """Run the block in ``eval()`` mode and restore the caller's mode afterwards (issue #41)."""
+        was_training = self.model.training
         self.model.eval()
+        try:
+            yield
+        finally:
+            self.model.train(was_training)
+
+    def predict(self, data: DataLike, batch_size: Optional[int] = None, return_votes: bool = False) -> Tensor:
+        """Predictions (or vote sums with ``return_votes=True``) for a dataset / tensors.
+
+        Runs in ``eval()`` mode and leaves the model in the mode it was in."""
+        with self._eval_mode():
+            return self._predict(data, batch_size, return_votes)
+
+    @torch.no_grad()
+    def _predict(self, data: DataLike, batch_size: Optional[int], return_votes: bool) -> Tensor:
         bs = int(batch_size or self.eval_batch_size)
         if self.task == "segmentation" and not return_votes:
             outs = []
             for batch in self._predict_batches(data, bs):
                 outs.append(self.model.predict(batch))
-            self.model.train()
             return torch.cat(outs, dim=0)
         if isinstance(data, (Tensor, GraphBatch)) or (isinstance(data, (tuple, list)) and len(data) == 2 and not isinstance(data[0], (Dataset, DataLoader))):
             x = data[0] if isinstance(data, (tuple, list)) else data
@@ -273,14 +288,18 @@ class Trainer:
             return votes > 0
         return votes.argmax(dim=1)
 
-    @torch.no_grad()
     def evaluate(self, data: DataLike, batch_size: Optional[int] = None, prefix: str = "") -> Dict[str, float]:
-        """Compute metrics over ``data`` (model in ``eval()`` mode)."""
-        self.model.eval()
+        """Compute metrics over ``data``.
+
+        Runs in ``eval()`` mode and leaves the model in the mode it was in."""
+        with self._eval_mode():
+            return self._evaluate(data, batch_size, prefix)
+
+    @torch.no_grad()
+    def _evaluate(self, data: DataLike, batch_size: Optional[int], prefix: str) -> Dict[str, float]:
         bs = int(batch_size or self.eval_batch_size)
         if self.task == "segmentation":
             out = self._evaluate_segmentation(data, bs)
-            self.model.train()
             return {prefix + k: v for k, v in out.items()}
         votes_l, y_l = [], []
         for x, y in self._batches(data, bs, shuffle=False):
@@ -303,7 +322,6 @@ class Trainer:
             arg = pred
         for name, fn in self.extra_metrics.items():
             out[name] = float(fn(arg, y))
-        self.model.train()
         return {prefix + k: v for k, v in out.items()}
 
     def _predict_batches(self, data: DataLike, bs: int) -> Iterable[Tensor]:

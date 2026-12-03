@@ -47,6 +47,7 @@ __all__ = [
     "apply_feedback",
     "apply_feedback_blocks",
     "predict_proba_from_votes",
+    "linear_proba_from_votes",
     "confidence_from_votes",
     "boolean_pool",
     "thermometer_cast",
@@ -1249,6 +1250,22 @@ def predict_proba_from_votes(votes: Tensor, T: float, temperature: float = 1.0) 
     """
     z = votes.to(torch.float32) / (float(T) * float(temperature))
     return torch.softmax(z, dim=-1)
+
+
+def linear_proba_from_votes(votes: Tensor, T: float) -> Tensor:
+    """Linear class probabilities of Abeyrathna et al.: ``p_k ∝ (1 + v_k/T) / 2`` over the
+    last dimension, with the votes clamped to ``[-T, T]``.
+
+    A row where every class is at or below ``-T`` has no mass at all; it gets the uniform
+    distribution (no class has any support, so all are equally likely), so every row sums
+    to 1.
+    """
+    v = votes.to(torch.float32).clamp(-float(T), float(T))
+    p = 0.5 * (1.0 + v / float(T))
+    mass = p.sum(dim=-1, keepdim=True)
+    has_mass = mass > 0
+    p = p / torch.where(has_mass, mass, torch.ones_like(mass))
+    return torch.where(has_mass, p, torch.full_like(p, 1.0 / p.shape[-1]))
 
 
 def confidence_from_votes(votes: Tensor, T: float) -> Tensor:

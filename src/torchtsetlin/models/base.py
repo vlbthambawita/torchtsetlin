@@ -316,11 +316,15 @@ class TsetlinMachineBase(nn.Module):
         out = super()._apply(fn, recurse)
         if self.is_initialized and self.include.dtype != self._include_dtype():
             self._refresh_include()
-        if self.literal_allowed is not None:  # the feedback mask follows the buffer to its device
-            if self.drop_literal_p > 0.0 and self._literal_active is not None:
-                self._literal_active = self._literal_active.to(self.literal_allowed.device)
-            else:
-                self._literal_active = self.literal_allowed
+        # The feedback masks are plain attributes, so they follow ta_state by hand. A sampled
+        # epoch mask is moved, never resampled, and keeps its dtype (issue #43).
+        dev = self.ta_state.device
+        if self._clause_active is not None:
+            self._clause_active = self._clause_active.to(dev)
+        if self.drop_literal_p > 0.0 and self._literal_active is not None:
+            self._literal_active = self._literal_active.to(dev)
+        else:
+            self._literal_active = self.literal_allowed  # None unless ``literals`` restricts
         return out
 
     def _refresh_include_at(self, rows: Tensor, pos: Tensor) -> None:
