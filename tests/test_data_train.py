@@ -61,6 +61,7 @@ def test_other_encoders():
     bp = BitPlaneEncoder(4)
     assert bp(torch.tensor([[9]])).int().tolist() == [[1, 0, 0, 1]]
     assert bp(torch.zeros(2, 3, 4, 4)).shape == (2, 12, 4, 4)
+    assert BitPlaneEncoder(8, channel_dim=-1)(torch.ones(1, 2, 3, 1, dtype=torch.uint8)).shape == (1, 2, 3, 8)
     ad = AdaptiveThresholdEncoder(5, 2, "mean")
     img = torch.zeros(1, 1, 8, 8)
     img[0, 0, 2:6, 2:6] = 255
@@ -327,3 +328,26 @@ def test_segmentation_loader_resizes_and_remaps():
     assert x.shape[0] == 2 and tuple(x.shape[2:]) == (4, 4) and y.shape == (2, 4, 4)
     assert set(y.unique().tolist()) <= {0, 1, 255}
     assert set(y[:, :, 2:].unique().tolist()) == {1}
+
+
+def test_bitplane_encoder_honours_channel_dim():
+    """Issue #47: ``channel_dim`` was ignored; bits always went into dimension 1."""
+    g = torch.Generator().manual_seed(0)
+    x = torch.randint(0, 256, (2, 3, 5, 4), generator=g, dtype=torch.uint8)  # (N, C, H, W)
+    first = BitPlaneEncoder(8)(x)
+    # default: channel by channel, most significant bit first (unchanged behaviour)
+    ref = torch.stack([(x.long() >> (7 - k)) & 1 for k in range(8)], dim=2).flatten(1, 2).bool()
+    assert torch.equal(first, ref)
+    last = x.permute(0, 2, 3, 1).contiguous()  # (N, H, W, C)
+    for cd in (-1, 3):
+        out = BitPlaneEncoder(8, channel_dim=cd)(last)
+        assert out.shape == (2, 5, 4, 24)
+        assert torch.equal(out, first.permute(0, 2, 3, 1))
+    mid = x.permute(0, 2, 1, 3).contiguous()  # (N, H, C, W)
+    assert torch.equal(BitPlaneEncoder(8, channel_dim=2)(mid), first.permute(0, 2, 1, 3))
+    for cd in (0, -4, 4, -5):
+        with pytest.raises(ValueError):
+            BitPlaneEncoder(8, channel_dim=cd)(x)
+    # 2-D input is tabular and ignores channel_dim
+    tab = torch.tensor([[9, 3]])
+    assert torch.equal(BitPlaneEncoder(4, channel_dim=-1)(tab), BitPlaneEncoder(4)(tab))

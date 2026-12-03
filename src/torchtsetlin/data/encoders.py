@@ -243,12 +243,28 @@ class OneHotEncoder(BooleanEncoder):
 
 class BitPlaneEncoder(BooleanEncoder):
     """Plain binary (place-value) encoding of non-negative integers with ``n_bits`` bits,
-    most significant bit first. Images ``(N, C, H, W)`` become ``(N, C*n_bits, H, W)``."""
+    most significant bit first.
+
+    Values must lie in ``[0, 2**n_bits)``: higher bits are dropped. Float inputs are rounded.
+
+    * 2-D input ``(N, F)`` is tabular and becomes ``(N, F*n_bits)`` (``channel_dim`` is
+      ignored).
+    * Input with 3 or more dimensions has its ``n_bits`` planes stacked into the channel
+      dimension ``channel_dim``, channel by channel: ``(N, C, H, W)`` becomes
+      ``(N, C*n_bits, H, W)`` with the default ``channel_dim=1``, and channel-last
+      ``(N, H, W, C)`` becomes ``(N, H, W, C*n_bits)`` with ``channel_dim=-1``. A 3-D input
+      is read as ``(N, C, L)``; add a channel axis to a greyscale batch ``(N, H, W)`` first.
+
+    Args:
+        n_bits: Number of bit planes per value.
+        channel_dim: Dimension holding the channels (negative values count from the end).
+            It may not be the batch dimension 0.
+    """
 
     def __init__(self, n_bits: int = 8, channel_dim: int = 1) -> None:
         super().__init__()
         self.n_bits = int(n_bits)
-        self.channel_dim = channel_dim
+        self.channel_dim = int(channel_dim)
 
     def forward(self, x) -> Tensor:
         x = torch.as_tensor(np.asarray(x)).to(self.device)
@@ -256,9 +272,16 @@ class BitPlaneEncoder(BooleanEncoder):
             x = x.round()
         x = x.long()
         shifts = torch.arange(self.n_bits - 1, -1, -1, device=x.device)
-        if x.dim() >= 3:  # (N, C, ...) -> stack bits into the channel dimension
-            bits = ((x.unsqueeze(2) >> shifts.view(1, 1, -1, *([1] * (x.dim() - 2)))) & 1).bool()
-            return bits.flatten(1, 2)
+        if x.dim() >= 3:  # stack the bits into the channel dimension
+            if not -x.dim() <= self.channel_dim < x.dim():
+                raise ValueError(f"channel_dim={self.channel_dim} is out of range for a {x.dim()}-D input")
+            cd = self.channel_dim % x.dim()
+            if cd == 0:
+                raise ValueError("channel_dim cannot be the batch dimension 0")
+            view = [1] * (x.dim() + 1)
+            view[cd + 1] = -1
+            bits = ((x.unsqueeze(cd + 1) >> shifts.view(view)) & 1).bool()
+            return bits.flatten(cd, cd + 1)
         bits = ((x.unsqueeze(-1) >> shifts) & 1).bool()
         return bits.flatten(1)
 

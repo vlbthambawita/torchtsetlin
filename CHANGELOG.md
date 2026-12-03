@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Fix: `BitPlaneEncoder` honours `channel_dim`** (issue #47). The argument was stored but
+ignored: inputs with 3 or more dimensions always had their bit planes stacked into dimension 1,
+so channel-last images `(N, H, W, C)` with `channel_dim=-1` came out as `(N, H*n_bits, W, C)`
+with the planes mixed into the height axis, without an error. The planes now go into
+`channel_dim` (`(N, H, W, C*n_bits)` for channel-last), and a `channel_dim` that is the batch
+dimension or out of range raises a `ValueError`. The default `channel_dim=1` gives the same
+output as before.
+
 ## 0.8.5 (2026-12-03)
 
 Same changes as 0.8.4, which was tagged but never published (its test run failed on the CI
