@@ -10,6 +10,12 @@ with the planes mixed into the height axis, without an error. The planes now go 
 dimension or out of range raises a `ValueError`. The default `channel_dim=1` gives the same
 output as before.
 
+**Fix: `PyramidEncoder` accepts even patch sizes** (issue #46). Padding `patch // 2` on every side
+made each level one row and column too large for an even patch, and `forward` failed with a
+reshape error. Even patches are now padded like PyTorch's `padding="same"` (`(patch - 1) // 2`
+before, `patch // 2` after), so the output has the documented shape and agrees with
+`output_size`. Odd patches are unchanged.
+
 ## 0.8.5 (2026-12-03)
 
 Same changes as 0.8.4, which was tagged but never published (its test run failed on the CI

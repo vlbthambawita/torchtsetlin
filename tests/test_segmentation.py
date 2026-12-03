@@ -512,6 +512,26 @@ def test_pyramid_encoder_shape_and_context():
     assert torch.equal(centre, x[:, 0])
 
 
+@pytest.mark.parametrize("patch", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("size", [(7, 7), (8, 6)])
+def test_pyramid_encoder_any_patch_keeps_the_image_size(patch, size):
+    """Issue #46: even patches crashed in the reshape (symmetric padding gave H + 1)."""
+    H, W = size
+    enc = tt.data.PyramidEncoder(scales=(1, 2), patch=patch)
+    x = torch.rand(2, 3, H, W) > 0.5
+    out = enc(x)
+    assert out.shape == (2, enc.output_size(3), H, W)
+    # full-resolution level against a direct reference: plane (z, i, j) is the input at
+    # offset (i - a, j - a) with a = (patch - 1) // 2, zero outside the image
+    a = (patch - 1) // 2
+    xp = torch.zeros(2, 3, H + patch - 1, W + patch - 1, dtype=torch.bool)
+    xp[:, :, a : a + H, a : a + W] = x
+    ref = torch.stack(
+        [xp[:, :, i : i + H, j : j + W] for i in range(patch) for j in range(patch)], dim=2
+    ).flatten(1, 2)
+    assert torch.equal(out[:, : 3 * patch * patch], ref)
+
+
 def test_balanced_class_probabilities():
     y = torch.tensor([0] * 90 + [1] * 10)
     p = tt.data.balanced_class_probabilities(y, 2)

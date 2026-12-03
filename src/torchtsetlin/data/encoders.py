@@ -422,7 +422,9 @@ class PyramidEncoder(BooleanEncoder):
 
     Args:
         scales: downsampling factors, ascending. ``1`` is the full-resolution level.
-        patch: neighbourhood side length taken at each level.
+        patch: neighbourhood side length taken at each level. An odd patch is centred on the
+            pixel; an even one is padded like PyTorch's ``padding="same"``, so the pixel sits at
+            offset ``(patch - 1) // 2`` of its window (one more neighbour after it than before).
         mode: pooling mode for the pyramid (see :func:`torchtsetlin.functional.boolean_pool`).
 
     Shape:
@@ -452,12 +454,12 @@ class PyramidEncoder(BooleanEncoder):
         if xb.dim() != 4:
             raise ValueError("PyramidEncoder expects (B, Z, H, W)")
         H, W = xb.shape[2], xb.shape[3]
-        pad = self.patch // 2
+        lo, hi = (self.patch - 1) // 2, self.patch // 2  # sums to patch - 1: every level keeps its size
         parts = []
         for sc in self.scales:
             xs = xb if sc == 1 else boolean_pool(xb, sc, self.mode)
             f = xs.to(torch.float32)
-            u = TF.unfold(TF.pad(f, (pad, pad, pad, pad)), kernel_size=self.patch)
+            u = TF.unfold(TF.pad(f, (lo, hi, lo, hi)), kernel_size=self.patch)
             u = u.transpose(1, 2).reshape(xs.shape[0], xs.shape[2], xs.shape[3], -1)
             u = u.permute(0, 3, 1, 2)  # (B, Z*k*k, h, w)
             if u.shape[-2:] != (H, W):
