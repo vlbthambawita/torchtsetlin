@@ -1,14 +1,13 @@
 # Benchmarking against other TM libraries
 
-This guide is the protocol behind torchtsetlin's cross-library comparison
-(`experiments/paper_experiments/`). It says where the data come from, what is trained with
-which arguments, what is validated and tested, and what is measured and how. Follow it to
-reproduce the published numbers, or to put another library or another machine on the same
-footing.
+This guide is the protocol behind torchtsetlin's cross-library comparison. It says where the
+data come from, what is trained with which arguments, what is validated and tested, and what is
+measured and how. Follow it to put another library or another machine on the same footing as the
+published numbers.
 
-The code lives in `experiments/paper_experiments/code/`; the frozen per-library arguments, with
-file-and-line evidence from each library's source, are in
-`experiments/paper_experiments/config_map.md`.
+The benchmark harness and its run records are kept in the maintainers' research repository, not
+in the package; the frozen per-library arguments were fixed with file-and-line evidence from each
+library's source before any measured run.
 
 ## Ground rules
 
@@ -24,16 +23,11 @@ file-and-line evidence from each library's source, are in
 
 ## 1. Get the data
 
-```bash
-cd experiments/paper_experiments
-./reproduce.sh setup     # one virtualenv per external library (.cache/venv-<lib>)
-./reproduce.sh data      # download + Booleanize every dataset once -> .cache/data/<bench>.npz
-```
-
-`code/prepare_data.py` follows each upstream demo script line for line and only replaces the
-loader by a direct download of the same file Keras or scikit-learn would fetch. It writes
-`results/data_manifest.json` with the shape, bit density and SHA-256 of every array: compare it
-before trusting a run on a new machine.
+Each external library gets its own virtualenv, and every dataset is downloaded and Booleanized
+once into a shared `.npz`. The data preparation follows each upstream demo script line for line and
+only replaces the loader by a direct download of the same file Keras or scikit-learn would fetch.
+It records the shape, bit density and SHA-256 of every array in a data manifest: compare it before
+trusting a run on a new machine.
 
 | ID | Dataset | Source file | Booleanization | Train / test |
 |---|---|---|---|---|
@@ -70,8 +64,8 @@ benchmark's paper or its reference code; nothing is tuned.
 The **same model** is expressed differently by each library: per-class vs total clause counts,
 `max_weight=255` as the only weighting of PyTsetlinMachineCUDA, `n_clauses = C × K` for
 green-tsetlin's shared pool, position encoding for convolution, and so on. Do not translate the
-arguments by hand. `code/configs.py::cell_config(bench, lib, mode)` returns the frozen
-constructor arguments of every cell, and `config_map.md` §(a) explains each mapping.
+arguments by hand: fix the constructor arguments of every (benchmark, library, mode) cell once,
+with the semantics of each argument written down, and read them from that table in every run.
 
 ### torchtsetlin modes
 
@@ -88,7 +82,7 @@ other libraries are driven through their own normal `fit` / `predict` path.
 
 ### Training loop
 
-The loop is the one every upstream demo uses (`code/run.py`):
+The loop is the one every upstream demo uses:
 
 1. Load the shared `.npz`; for run *k*, permute the training order with
    `np.random.default_rng(k)`. pyTsetlinMachine cannot be seeded, so this permutation is the
@@ -111,10 +105,10 @@ ones, so there is nothing to select on a validation set, and reading the test se
 epoch would be selection on the test set. Instead, validation means checking that each library
 is installed and called correctly:
 
-| Stage | Command | Checks | Pass criterion |
+| Stage | Runs | Checks | Pass criterion |
 |---|---|---|---|
-| Smoke | `./reproduce.sh smoke` | every cell runs 1 epoch (B2: 2) on seed 0: same input bits, sensible accuracy, the record is complete | the record has `status: "done"` and a non-trivial accuracy |
-| Reproduction | `./reproduce.sh repro` | each library on **its own** published configuration (R1–R4) | accuracy within **max(1.0 pp, 2 × seed sd)** of the published number. Timing has no pass/fail (hardware differs); the ratio is reported |
+| Smoke | every cell, 1 epoch | every cell runs 1 epoch (B2: 2) on seed 0: same input bits, sensible accuracy, the record is complete | the record has `status: "done"` and a non-trivial accuracy |
+| Reproduction | R1–R4 | each library on **its own** published configuration (R1–R4) | accuracy within **max(1.0 pp, 2 × seed sd)** of the published number. Timing has no pass/fail (hardware differs); the ratio is reported |
 | Test | every cell | the upstream held-out test set, predicted after **every** epoch | the **final-epoch** value is the result; `best_epoch_logged_only` is kept for diagnosis |
 
 A failed reproduction does not stop the comparison: the failure and its likely cause are
@@ -124,7 +118,7 @@ reported as a deviation.
 
 ### ML performance (test set, final epoch)
 
-| Metric | Definition (`code/harness.py`) |
+| Metric | Definition |
 |---|---|
 | Accuracy | fraction of correct test predictions |
 | Precision, recall, F1 | binary: positive class 1; multi-class: macro average over classes |
@@ -145,8 +139,8 @@ reported as a deviation.
 
 ### Timing hygiene
 
-- **One timing run at a time** on an idle machine (`./reproduce.sh timing` runs strictly
-  sequentially). Check `env.loadavg_start` / `env.loadavg_end` in each record and re-run cells
+- **One timing run at a time** on an idle machine (timing runs strictly one after the other).
+  Check `env.loadavg_start` / `env.loadavg_end` in each record and re-run cells
   that overlapped other work.
 - CPU threads are set with `OMP_NUM_THREADS`, `n_jobs` and `torch.set_num_threads`, and the
   process is pinned with `taskset` to physical cores (0–15 on the reference host; 16–31 are SMT
@@ -155,34 +149,18 @@ reported as a deviation.
   version are recorded in `env`.
 - Data loading and Booleanization are outside every timer.
 
-## 5. Run it
+## 5. Order of the stages
 
-```bash
-./reproduce.sh smoke                    # Phase 2: every cell, 1 epoch
-./reproduce.sh repro                    # Phase 3: R1-R4
-./reproduce.sh timing                   # Phase 4: seed 0 of every cell, exclusive
-./reproduce.sh seeds --jobs 6           # Phase 5: remaining seeds / splits, concurrently
-./reproduce.sh report                   # Phase 7: REPORT.md + LaTeX tables from the records
-```
-
-Every stage takes filters, so a subset can be run on its own, for example only the GPU
-libraries on the GPU:
-
-```bash
-./reproduce.sh smoke  --lib pytmcuda tmu tt --device cuda
-./reproduce.sh timing --lib pytmcuda tmu tt --device cuda --bench B4 B7
-```
-
-Re-running a stage skips every cell whose record already has `status: "done"`, so an
-interrupted run resumes where it stopped. To re-measure a cell, move its record away first.
-`code/launch.py list` prints the cell matrix.
+Smoke (every cell, 1 epoch), then the reproduction checks R1–R4, then the timing stage (seed 0 of
+every cell, exclusive), then the remaining seeds and splits (concurrently allowed, never timed),
+then the report, generated from the records. A re-run skips every cell whose record is complete,
+so an interrupted stage resumes where it stopped.
 
 ## 6. Adding a library or a machine
 
-- **A library**: write `code/adapters/<lib>.py` with `build`, `fit_epoch`, `predict` (and
-  `sync` for asynchronous devices); add its constructor mapping to `code/configs.py` and the
-  semantics of every argument to `config_map.md` *before* the first measured run; give it its
-  own virtualenv in `code/setup_envs.sh`; then pass smoke and a reproduction check of its own
-  published number.
-- **A machine**: run `./reproduce.sh data` and compare `results/data_manifest.json` checksums,
-  then smoke, then the timing stage. Only compare times measured on the same machine.
+- **A library**: wrap it in the same four calls (`build`, `fit_epoch`, `predict`, and `sync` for
+  asynchronous devices); write down its constructor mapping and the semantics of every argument
+  *before* the first measured run; give it its own virtualenv; then pass smoke and a reproduction
+  check of its own published number.
+- **A machine**: Booleanize the data and compare the manifest checksums, then smoke, then the
+  timing stage. Only compare times measured on the same machine.

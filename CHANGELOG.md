@@ -108,7 +108,7 @@ Tsetlin.jl (arXiv:2508.08350) for flat inputs.
 - **Same interface as the other models.** Batch and sequential mode, CPU and CUDA, `literals=`,
   dropout, lazy `n_features`, `state_dict`, `rules()`. New functional pieces:
   `functional.fuzzy_clause_outputs` and `functional.apply_fuzzy_feedback`.
-- **Measured** (`experiments/fuzzy_tm/REPORT.md`, one seed, 100 epochs, batch 50): 97.53 % on
+- **Measured** (the maintainers' experiment records, one seed, 100 epochs, batch 50): 97.53 % on
   MNIST with 20 clauses per class and 98.41 % with 200; 88.08 % and 89.31 % on Fashion-MNIST. The
   standard machine at its best known setting with 2 000 clauses per class reaches 97.55 % and
   88.80 % in the same harness. Single examples follow a per-example port of Tsetlin.jl's
@@ -155,8 +155,7 @@ batch sizes 1 to 1024 and 1,000 to 64,000 clauses per class, for flat, convoluti
 convolutional models, with accuracy and GPU-time heatmaps, a time-against-error plot, full tables
 and two controls (fixed `T`, sequential mode). Batches of 16 to 64 are both the most accurate and
 the cheapest setting; a batch of 1024 loses accuracy on every model and does not save time. The
-page and its figures are generated from the run records by
-`experiments/mnist_batch_clauses/code/summary_fig.py --docs`.
+page and its figures are generated from the experiment's run records.
 
 ## 0.7.1 (2026-11-10)
 
@@ -167,8 +166,7 @@ an int64 copy of the whole state: 8 bytes per automaton, a 7.5 GiB spike at 64,0
 class on flat MNIST (640,000 x 1,568 automata). Flat MNIST at that size ran out of memory on a
 24 GB RTX 3090 for batches of 64 and more. The new `functional.count_included` counts in row
 blocks (at most ~0.6 GiB of scratch, same speed, same result) and is used at every such site.
-Found by the batch-size x clause-count experiments (`experiments/mnist_batch_clauses/`, gap MBC-1;
-also `toolbox_cifar10` TB-1).
+Found by the batch-size x clause-count experiments (gap MBC-1; also `toolbox_cifar10` TB-1).
 
 **Notebooks in the documentation, runnable in Google Colab.** The example notebooks
 (`examples/notebooks/`) are rendered under Examples → Notebooks (`mkdocs-jupyter`, added to the
@@ -223,16 +221,15 @@ Fashion-MNIST with 40,000 clauses trains in ~12 s per epoch on an RTX 3090.
 
 `CoalescedTsetlinMachine.rules` forwards extra keyword arguments to `clause_expression`.
 
-**Paper reproduction** (`torchtsetlin_plans/plans/graph-tm-reproduction.md`,
-`experiments/paper_experiments/results/graphtm/REPORT.md`, 5 seeds each): three consecutive A's
+**Paper reproduction** (the maintainers' experiment records, 5 seeds each): three consecutive A's
 100.00 (paper 100); MNIST GraphTM 98.07 (98.42), CoTM 98.49 (98.93); Fashion-MNIST GraphTM 88.59
 (89.49), CoTM 90.70 (91.05). All within tolerance, and the paper's ordering CoTM > GraphTM holds.
 CIFAR-10 and multivalue noisy XOR were skipped (no comparable published number).
 
 ## 0.6.1 (2026-11-01)
 
-**Fix: sequential convolutional models on CUDA predicted from a stale include mask** (gap G25,
-`experiments/paper_experiments/LIBRARY_GAPS.md`). In 0.6.0, once all of a sequential model's
+**Fix: sequential convolutional models on CUDA predicted from a stale include mask** (gap G25
+of the cross-library benchmark). In 0.6.0, once all of a sequential model's
 64-example update blocks were replayed from CUDA graphs, nothing marked the bit-packed include
 mask stale, so `predict()` / `forward()` on a `Conv*` model trained with
 `feedback_mode="sequential"` kept using the mask from its last eager update. Learning itself
@@ -244,7 +241,7 @@ flat models and the CPU were not affected. On 0.6.0, `model.cuda_graphs = False`
 ## 0.6.0 (2026-10-28)
 
 **The CUDA path is rebuilt around two Triton kernels and CUDA graphs** (gaps G15-G24 of the
-low-level kernel audit, `experiments/paper_experiments/LIBRARY_GAPS.md`). What a model learns is
+low-level kernel audit). What a model learns is
 unchanged in distribution, and CUDA-graph replays are bit-identical to eager execution. Same GPU
 (RTX 3080), per `update()` against 0.5.1: flat MNIST batch 32 4.7 -> 1.1 ms, batch 100 5.1 -> 1.7
 ms; IMDb-sized flat model 20.7 -> 6.6 ms; convolutional MNIST batch 16 5.0 -> 1.5 ms, batch 100
@@ -276,7 +273,7 @@ prediction 4.7x faster.
 ## 0.5.1 (2026-10-28)
 
 **Faster GPU training, and two CPU slow paths removed** (gaps G10-G14 of the cross-library
-benchmark, `experiments/paper_experiments/LIBRARY_GAPS.md`). Learning is unchanged in
+benchmark). Learning is unchanged in
 distribution; clause evaluation on CUDA is bit-identical. Times are per `update()` on an RTX 3090
 / Ryzen 9 3950X after warm-up, MNIST-sized models (20k clauses).
 
@@ -310,7 +307,7 @@ distribution; clause evaluation on CUDA is bit-identical. Times are per `update(
 
 **Learning follows the reference implementations, and training is much faster.** A
 configuration audit against pyTsetlinMachine, pyTsetlinMachineParallel, PyTsetlinMachineCUDA,
-tmu and green-tsetlin (`experiments/paper_experiments/LIBRARY_GAPS.md`) found nine gaps; eight
+tmu and green-tsetlin found nine gaps; eight
 are closed here, and CPU training is the one still open (14x faster, but still slower than
 pyTsetlinMachine on one core). G1, G3 and G4 change what a model learns, so results measured
 with 0.4.0 on weighted, regression or focused-sampling models are not directly comparable.
@@ -362,7 +359,7 @@ with 0.4.0 on weighted, regression or focused-sampling models are not directly c
 **Training now matches the reference implementation (tmu) on the TM Composites benchmark.**
 Reproducing *TMComposites* (Granmo, 2023) on CIFAR-10 turned up two library gaps. Both are fixed
 here. With 0.4.0, torchtsetlin reproduces 8 of the 9 rows of the paper's Table 2, against 1 of 9
-with 0.3.2 (`experiments/multi_convtm/REPORT.md`). Two behaviour changes, so check results you
+with 0.3.2 (the maintainers' experiment records). Two behaviour changes, so check results you
 compare against 0.3.x:
 
 - **Behaviour change: the clause budget is soft again by default** (`budget_mode="soft"`, MC-2).
@@ -372,18 +369,18 @@ compare against 0.3.x:
     exceeded it and the Type Ia -> Type Ib switch never fired. Clauses froze at exactly the budget.
   - **Effect** on the TM Composites CIFAR-10 reproduction (batch 50, 3 seeds): the 3x3 / 4x4
     colour-thermometer specialists go from about 51% to 61.5-61.7%, matching tmu. The
-    four-specialist composite goes from 68.6% to 73.3% (`experiments/multi_convtm/REPORT.md`).
+    four-specialist composite goes from 68.6% to 73.3%.
   - **Compatibility**: `budget_mode="hard"` restores 0.3.x. Every model trained with
     `max_included_literals` learns differently, so results measured with 0.3.x and a budget are not
-    directly comparable. Experiments in `experiments/` that recorded results under 0.3.x pass no
-    `budget_mode`, so re-running them now uses the soft rule.
+    directly comparable. Experiments that recorded results under 0.3.x pass no `budget_mode`, so
+    re-running them now uses the soft rule.
 - **Classifier predictions no longer clamp vote sums** (MC-1). Learning still clamps each class
   sum to `[-T, T]`, because the feedback probability is defined on it. `forward()` and
   `predict()` used the clamped sum too, so every class that reached `+T` tied for the argmax,
   and ties went to the lowest class index. `forward()` now returns the raw class sums, as the
   reference implementations do.
   - Measured on the TM Composites CIFAR-10 specialists, the clamp had cost 0.6-3.9 pp of
-    test accuracy (`experiments/multi_convtm/REPORT.md`).
+    test accuracy.
   - `predict_proba()` and `confidence()` still clamp, so the probabilities they return are
     unchanged.
   - `RegressionTsetlinMachine` keeps the clamp (new class attribute

@@ -83,7 +83,7 @@ Few clauses want many literals and a large tolerance; many clauses want short, s
 ## What it buys
 
 Flat Booleanized input, 100 epochs, batch 50, one seed, test accuracy at the last epoch
-(`experiments/fuzzy_tm/REPORT.md`):
+(the maintainers' experiment records):
 
 | Dataset | Fuzzy, 20 clauses per class | Fuzzy, 200 clauses per class | Ordinary, 2 000 clauses per class |
 |---|---|---|---|

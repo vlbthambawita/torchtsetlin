@@ -131,10 +131,10 @@ do not reuse them after the call.
   0.3.x (issue #1) it was a hard cap that also reverted new inclusions beyond the budget
   (`_cap_new_inclusions`, still available as `budget_mode="hard"`). With the hard cap no clause ever
   exceeds the budget, so the Type Ib switch never fires and clauses freeze at exactly the budget:
-  -10 pp on the CIFAR-10 thermometer CTMs (gap MC-2, `experiments/multi_convtm/LIBRARY_GAPS.md`).
+  -10 pp on the CIFAR-10 thermometer CTMs (gap MC-2, `torchtsetlin_plans/experiments/multi_convtm/LIBRARY_GAPS.md`).
   Results measured with a 0.3.x budget are not directly comparable.
 - **Weights, regression feedback and focused sampling follow the reference libraries since
-  2026-10-22** (G1/G3/G4 in `experiments/paper_experiments/LIBRARY_GAPS.md`): clause weights floor at
+  2026-10-22** (G1/G3/G4 in `torchtsetlin_plans/experiments/paper_experiments/LIBRARY_GAPS.md`): clause weights floor at
   1 (was 0), the regression feedback probability is `(err/T)**2` (was `|err|/T`), and focused
   negative sampling weights a class by `(T + clip(v, -T, T)) / 2T` (was `v - min(v) + 1`). Results
   measured before that date on weighted, regression or focused-sampling models are not directly comparable.
@@ -290,21 +290,30 @@ reports `[k/n] <config> (elapsed, eta)` per measured configuration through the m
 
 ## Research experiments
 
-`experiments/{convtm,generation,mctm}/` are research programmes built *on top of* the library — not part
-of the package, not covered by `pytest`/`ruff` in CI. Each has a `PLAN.md` (in `torchtsetlin_plans/experiments/<name>/`, see below; `convtm` also has a one-page
-`CHARTER.md`, read first) whose hard rule C1 is that **`src/torchtsetlin/**` is read-only while working
-in an experiment** unless the user explicitly confirms otherwise; library defects found there go into
-that programme's `LIBRARY_GAPS.md` instead of being fixed. Reported numbers must come from the
-programme's `results/*.json` records, never hand-typed. The `.claude/agents/` personas (`tm-theorist`,
-`dl-expert`, `research-engineer`, `notetaker`) belong to the `convtm` team.
+The research programmes (`convtm`, `diff_tm`, `paper_experiments`, ... : every former `experiments/<name>/`)
+live in the **private** sibling repository `../torchtsetlin_plans/experiments/<name>/` since 2026-12-03
+(issue #52): they are not part of the package until verified, and nothing in this repository may depend on
+them. Paths written `experiments/<name>/...` (in this file, CHANGELOG history, memory) mean that repository.
+Each programme sits next to its `PLAN.md`; `convtm` also has a one-page `CHARTER.md`, read first. Hard rule
+C1: **`src/torchtsetlin/**` is read-only while working in an experiment** unless the user explicitly
+confirms otherwise; library defects found there go into that programme's `LIBRARY_GAPS.md` instead of
+being fixed. Reported numbers must come from the programme's `results/*.json` records, never hand-typed.
+The `.claude/agents/` personas (`tm-theorist`, `dl-expert`, `research-engineer`, `notetaker`) belong to
+the `convtm` team.
+
+Experiment code finds this checkout as `TORCHTSETLIN_DIR`, else the sibling `../torchtsetlin` of the plans
+repository (`REPO` / `REPO_DIR` in the code: `data/`, `src/`, `tests/`, provenance, `pip install -e`), and
+other programmes through `PLANS` / `PLANS_DIR` (the plans root, which holds `experiments/`). Servers
+therefore need both repositories cloned side by side. Locally, `experiments` here is a git-ignored symlink
+to the plans checkout so that old absolute paths (venv shebangs, launch scripts) keep working.
 
 ## Plans and ideas
 
 Design plans, proofs and research ideas live in the **private** sibling repository
 `../torchtsetlin_plans` (`plans/`, `ideas/`, `task.md`, and each programme's
-`experiments/<name>/PLAN.md` plus its idea/proof-plan files at the same paths; moved out on
-2026-11-15), not in this repo. References written `torchtsetlin_plans/plans/<name>.md` point there. Write new plans there,
-and never link to them from the public docs.
+`experiments/<name>/` with its `PLAN.md`, idea/proof-plan files and, since 2026-12-03, its code and
+records), not in this repo. References written `torchtsetlin_plans/plans/<name>.md` point there. Write new
+plans and experiments there, and never link to them from the public docs.
 
 ## Docs
 

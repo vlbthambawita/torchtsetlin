@@ -37,7 +37,7 @@ class FuzzyTsetlinMachine(TsetlinMachine):
       with probability ``(T - v) / 2T`` per clause, each other class with ``(T + v) / 2T``.
 
     With these rules a few clauses per class reach what the standard machine needs
-    thousands for on image data (``experiments/fuzzy_tm/REPORT.md``: 20 clauses per class,
+    thousands for on image data (the maintainers' experiments: 20 clauses per class,
     97.7 % on MNIST). Clause layout, vote sums, prediction and the rule for empty clauses
     (True while learning, False when predicting) are those of
     :class:`~torchtsetlin.models.TsetlinMachine`. Mini-batches work as for the other models:

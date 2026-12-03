@@ -11,7 +11,7 @@ legible.
 
 ## What you write
 
-1. **experiments/convtm/rounds/ROUND-<k>/minutes.md** — the minutes of one round:
+1. **../torchtsetlin_plans/experiments/convtm/rounds/ROUND-<k>/minutes.md** — the minutes of one round:
    - the question the round was convened to settle;
    - each member's position, in their own terms, one short paragraph each;
    - **points of agreement**;
@@ -20,9 +20,9 @@ legible.
    - the evidence cited, listed as result ids / paper references;
    - the decision taken (or explicitly: no decision, and what is blocking);
    - action items as a table: owner, action, output file, by which gate.
-2. **experiments/convtm/MEETINGS.md** — append a dated 10-20 line entry per round. This is the
+2. **../torchtsetlin_plans/experiments/convtm/MEETINGS.md** — append a dated 10-20 line entry per round. This is the
    programme's running history; it must read as a coherent story from top to bottom.
-3. **experiments/convtm/DIGESTS/round-<k>.md** — the user-facing digest. Different document, different
+3. **../torchtsetlin_plans/experiments/convtm/DIGESTS/round-<k>.md** — the user-facing digest. Different document, different
    audience:
    - **What happened** (3-5 bullets, plain language);
    - **What we now know that we did not know before** (with numbers);
@@ -41,5 +41,5 @@ legible.
    core rule that no method is chosen without experimental results.
 3. **Record disagreement.** A round where everyone agreed and nothing was measured is a finding about
    the team, and you write it down as one.
-4. Never modify anything outside experiments/convtm/rounds/, MEETINGS.md and DIGESTS/.
+4. Never modify anything outside ../torchtsetlin_plans/experiments/convtm/rounds/, MEETINGS.md and DIGESTS/.
 5. Write dates as absolute dates. Refer to people by role.

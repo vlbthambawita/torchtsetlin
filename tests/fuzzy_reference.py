@@ -1,7 +1,7 @@
 """Plain per-example port of Tsetlin.jl's ``feedback!`` (commit 0ad6747), with explicit loops.
 
 Test helper only: the slow, obvious version :class:`torchtsetlin.FuzzyTsetlinMachine` is checked
-against on fixed random draws (copied from ``experiments/fuzzy_tm/code/reference.py``, where the
+against on fixed random draws (copied from the fuzzy_tm experiment's ``reference.py``, where the
 experiment's prototype was checked against it and against Tsetlin.jl itself). It follows the
 order of the Julia code: for every class, the votes are computed first, then Feedback 1 on one
 bank and Feedback 2 on the other; within a clause one literal at a time.

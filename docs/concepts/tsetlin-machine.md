@@ -171,7 +171,7 @@ book's Section 1.6 lists three effects:
   reverts every inclusion beyond the budget. With that, no clause ever exceeds it, the pruning
   never triggers, and clauses freeze at exactly the budget. On the TM Composites CIFAR-10
   colour-thermometer specialists that cost 10-11 pp
-  (`experiments/multi_convtm/REPORT.md`).
+  (the maintainers' experiment records).
 * **One kind of literal** (`literals="positive"` or `"negated"`, default `"both"`): a clause
   may include only `x_k`, or only `NOT x_k`. Literals of the other kind start excluded and
   never receive feedback. With `"negated"` on a one-hot input a clause can only rule values

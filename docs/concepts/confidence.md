@@ -91,11 +91,10 @@ Recurrence machine votes `+2` (normalised `+1`) and the Non-recurrence machine d
     10 000 images, as does our reproduction.
 
 The combination is plug-and-play: no member is retrained and members can be added later.
-In this repository's reproduction of the CIFAR-10 composite (`experiments/multi_convtm/`,
-three seeds on library version 0.3.2), four specialists reached 68.6 % against 56.8 % for the
-best single specialist. That gain of about 12 points matches the paper's. The absolute numbers are lower than the paper's,
-which the report attributes mainly to the 0.3.x hard clause budget; see
-`experiments/multi_convtm/REPORT.md`.
+In the maintainers' reproduction of the CIFAR-10 composite (three seeds on library version
+0.3.2), four specialists reached 68.6 % against 56.8 % for the best single specialist. That
+gain of about 12 points matches the paper's. The absolute numbers are lower than the paper's,
+which the reproduction attributes mainly to the 0.3.x hard clause budget.
 
 How to build one in code is in [Evaluation and metrics](../guides/evaluation.md#composites-of-several-machines).
 

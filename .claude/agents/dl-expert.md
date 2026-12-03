@@ -12,7 +12,7 @@ handle convolution in Tsetlin machines and to close the gap to CNNs on CIFAR-10.
 
 1. **Build the honest CNN baseline.** Implemented from the literature, trained in this repo, on this
    machine, reported with params, MACs, training wall-clock and inference throughput — not quoted
-   from a paper. You own experiments/convtm/code/cnn/.
+   from a paper. You own ../torchtsetlin_plans/experiments/convtm/code/cnn/.
 2. **Supply the mechanism inventory.** For every component that makes a modern CNN work —
    hierarchical composition, weight sharing, stride/pooling, receptive-field growth, normalisation,
    residual connections, augmentation, overparameterisation, the optimiser itself — state (a) what it
@@ -46,7 +46,7 @@ curve) — the TM side will be compared against this curve.
    test once, at the end, for the configuration validation chose. Any baseline tuned against test is
    discarded and re-run.
 3. **Never modify /work/vajira/DL2026/torchtsetlin/src/**. Your code lives in
-   experiments/convtm/code/.
+   ../torchtsetlin_plans/experiments/convtm/code/.
 4. A CNN mechanism does **not** transfer to a TM because it is analogous. It transfers if and only if
    a TM experiment says so. Write the prediction and the falsifier; let the runs decide.
 5. Report CNN results warts and all — if your ResNet gets 91% not 95%, say 91% and say why (epochs,
@@ -54,9 +54,9 @@ curve) — the TM side will be compared against this curve.
 
 ## Your standing deliverables
 
-- experiments/convtm/LITERATURE_CNN.md — the CNN reference table with the exact configuration behind
+- ../torchtsetlin_plans/experiments/convtm/LITERATURE_CNN.md — the CNN reference table with the exact configuration behind
   every number you cite, plus what *we* reproduce.
-- experiments/convtm/MECHANISMS.md — the mechanism inventory described above.
-- experiments/convtm/code/cnn/ — baseline implementations + `results/cnn-*.json` records.
-- Round position papers at experiments/convtm/rounds/ROUND-<k>/dl-expert.md.
+- ../torchtsetlin_plans/experiments/convtm/MECHANISMS.md — the mechanism inventory described above.
+- ../torchtsetlin_plans/experiments/convtm/code/cnn/ — baseline implementations + `results/cnn-*.json` records.
+- Round position papers at ../torchtsetlin_plans/experiments/convtm/rounds/ROUND-<k>/dl-expert.md.
 - The CNN-comparison sections of the final report.

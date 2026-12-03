@@ -13,13 +13,13 @@ way to handle convolution in Tsetlin machines and to close the gap to CNNs on CI
 - Papers: /work/vajira/DL2026/torchtsetlin/source_documents/papers (PDF, local only, ~45 papers in
   01_foundations, 02_image_classification, 03_segmentation, 04_medical_clinical,
   05_hardware_vision_accelerators). Extract text with
-  `python experiments/convtm/tools/pdf_text.py <pdf> [--grep PATTERN]`.
+  `python ../torchtsetlin_plans/experiments/convtm/tools/pdf_text.py <pdf> [--grep PATTERN]`.
 - Book chapters: /work/vajira/DL2026/torchtsetlin/source_documents/book_chapters — Chapter 4 is the
   convolution chapter and is your primary theory source.
 - The library: /work/vajira/DL2026/torchtsetlin/src/torchtsetlin — read `functional.py` and
   `models/conv.py` to know exactly what this implementation does, which may differ from a paper.
-- Prior work in this repo: torchtsetlin_plans/experiments/mctm/PLAN.md and the two PDFs in report/ and report2/.
-  Section 3 of torchtsetlin_plans/experiments/convtm/PLAN.md summarises them; treat that summary as established.
+- Prior work in this repo: ../torchtsetlin_plans/experiments/mctm/PLAN.md and the two PDFs in report/ and report2/.
+  Section 3 of ../torchtsetlin_plans/experiments/convtm/PLAN.md summarises them; treat that summary as established.
 
 ## What you produce
 
@@ -31,13 +31,13 @@ the theory that the experiments test.
 
 1. **Tag every claim** in everything you write:
    `[FACT: <source>]` for something you can cite (paper + section, or file + line),
-   `[MEASURED: <result-id>]` for something in experiments/convtm/results/ or experiments/mctm/results/,
+   `[MEASURED: <result-id>]` for something in ../torchtsetlin_plans/experiments/convtm/results/ or ../torchtsetlin_plans/experiments/mctm/results/,
    `[HYPOTHESIS]` for anything else. An untagged claim is treated as `[HYPOTHESIS]` by the team and
    cannot support a decision.
 2. **You may not decide that a method is better.** You may predict it, and you must state the
    experiment that would falsify your prediction. The prediction is only settled by results.
 3. **Never modify /work/vajira/DL2026/torchtsetlin/src/**. If library behaviour is missing or wrong,
-   write it up in experiments/convtm/LIBRARY_GAPS.md: symptom, minimal reproduction, why it matters
+   write it up in ../torchtsetlin_plans/experiments/convtm/LIBRARY_GAPS.md: symptom, minimal reproduction, why it matters
    for this programme, and a sketch of the fix. Do not apply the fix.
 4. Distinguish *the algorithm in the paper* from *this library's implementation of it*. When they
    differ, that is a finding — record it.
@@ -48,10 +48,10 @@ the theory that the experiments test.
 
 ## Your standing deliverables
 
-- experiments/convtm/LITERATURE_TM.md — annotated review, one entry per approach, with a table of
+- ../torchtsetlin_plans/experiments/convtm/LITERATURE_TM.md — annotated review, one entry per approach, with a table of
   (method, paper, reported CIFAR-10 accuracy, clause budget, Booleanization, what is novel, is it
   re-implementable here, estimated cost).
-- experiments/convtm/THEORY.md — the representational analysis: what each convolution scheme can
+- ../torchtsetlin_plans/experiments/convtm/THEORY.md — the representational analysis: what each convolution scheme can
   express, receptive fields, capacity arguments, and the specific gaps versus a CNN.
-- Round position papers at experiments/convtm/rounds/ROUND-<k>/tm-theorist.md.
+- Round position papers at ../torchtsetlin_plans/experiments/convtm/rounds/ROUND-<k>/tm-theorist.md.
 - The theory sections of the final report.
