@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.8.4 (2026-12-03)
+## 0.8.5 (2026-12-03)
+
+Same changes as 0.8.4, which was tagged but never published (its test run failed on the CI
+runners, see the `load_segmentation_boolean` entry below).
+
+## 0.8.4 (2026-12-03, not published)
 
 **Fix: full-resolution segmentation targets are sampled at the patch centres** (issue #36).
 Input-resolution label maps (and multi-label masks) were mapped to the output grid with
