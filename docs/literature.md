@@ -6,7 +6,7 @@ hide:
 
 # Literature results
 
-Every dataset and every reported number from the 55 Tsetlin-machine papers in
+Every dataset and every reported number from the 56 Tsetlin-machine papers in
 `source_documents/papers/`: the proposed models *and* the baselines each paper compared against.
 The numbers are **as reported by the authors, not reproduced here**. The page loads the catalog
 as a SQLite database (about 1.5 MB, once). All filtering and ranking then run as SQL in your

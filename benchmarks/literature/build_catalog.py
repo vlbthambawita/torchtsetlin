@@ -238,7 +238,8 @@ _DIRECTION = [
     (r"reduction factor|reduction vs|speed-?up|throughput|efficiency|coverage", "higher"),
     (r"accuracy reduction|error|\bmae\b|\brmse\b|\bece\b|hamming|\bshd\b|ci tests|distance"
      r"|time|latency|delay|energy|power|area|memory|size|cost|usage|parameters|pulses"
-     r"|\bluts?\b|\bffs\b|\bdsps?\b|bram|registers|buffers|operations per|increase", "lower"),
+     r"|\bluts?\b|\bffs\b|\bdsps?\b|bram|registers|buffers|operations per|increase"
+     r"|wrong features|missing features", "lower"),
     (r"accura|f1|precision|recall|sensitivity|\bauc|auroc|auprc|\biou\b|\bnmi\b|\bari\b"
      r"|purity|spearman|kendall|\brho\b|\btau\b|similar|ndcg|hr@|robust|confidence"
      r"|interpretability|fraction of", "higher"),

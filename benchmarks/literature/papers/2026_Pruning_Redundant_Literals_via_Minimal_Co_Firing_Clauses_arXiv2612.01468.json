@@ -1,0 +1,3352 @@
+{
+  "paper_id": "2026_Pruning_Redundant_Literals_via_Minimal_Co_Firing_Clauses_arXiv2612.01468",
+  "pdf": "source_documents/papers/01_foundations/2026_Pruning_Redundant_Literals_via_Minimal_Co_Firing_Clauses_arXiv2612.01468.pdf",
+  "title": "Pruning Redundant Literals in Tsetlin Machines via Minimal Co-Firing Clauses",
+  "authors": [
+    "Kunal Dumbre",
+    "Mayur Shende",
+    "Ole-Christoffer Granmo",
+    "Lei Jiao"
+  ],
+  "year": 2026,
+  "venue": "arXiv preprint (v1, 1 Dec 2026)",
+  "arxiv_id": "2612.01468",
+  "doi": null,
+  "code_url": null,
+  "category": "foundations",
+  "tm_variants_tested": [
+    "Weighted TM",
+    "Type III Feedback TM (TM3)",
+    "Minimal Co-Activation Feedback TM (TM-MCAF)"
+  ],
+  "new_feature": "Minimal Co-Activation Feedback (TM-MCAF): per training sample, the shortest correctly firing clauses of the target polarity define a reference literal set R_t (union of their literals). Each firing clause that overlaps R_t but also holds literals outside it gets Type Ib (forget) instead of Type Ia; clauses inside R_t or disjoint from it keep Type Ia, non-firing clauses get standard feedback. No new hyper-parameters or automata; prunes redundant literals within 10-20 epochs vs 100+ for Type III feedback.",
+  "feature_type": "interpretability",
+  "datasets": [
+    {
+      "dataset_id": "bn-pigs",
+      "name_in_paper": "PIGS (bnlearn)",
+      "task": "classification (target-node prediction from the other nodes)",
+      "data_type": "synthetic-tabular (sampled from BN, categorical)",
+      "n_classes": null,
+      "input_shape_or_features": "categorical BN nodes (network size not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "label-encoded -> one-hot encoded",
+      "download_url": "https://www.bnlearn.com/bnrepository/",
+      "download_url_source": "paper",
+      "notes": "three target nodes: p48124091, p82265990, p82154888; ground-truth Markov blanket average size 3.66; sample count and class counts not stated"
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "name_in_paper": "HAILFINDER (bnlearn)",
+      "task": "classification (target-node prediction from the other nodes)",
+      "data_type": "synthetic-tabular (sampled from BN, categorical)",
+      "n_classes": null,
+      "input_shape_or_features": "categorical BN nodes (network size not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "label-encoded -> one-hot encoded",
+      "download_url": "https://www.bnlearn.com/bnrepository/",
+      "download_url_source": "paper",
+      "notes": "three target nodes: WindFieldMt, CombMoisture, CurPropConv; ground-truth Markov blanket average size 3.54; CombMoisture also used for hyper-parameter selection; sample count and class counts not stated"
+    },
+    {
+      "dataset_id": "higgs",
+      "name_in_paper": "HIGGS (OpenML)",
+      "task": "classification",
+      "data_type": "tabular",
+      "n_classes": 2,
+      "input_shape_or_features": "28 numeric features (standard; not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "quantile-binned (10 bins) -> one-hot",
+      "download_url": "https://www.openml.org/d/23512",
+      "download_url_source": "well_known",
+      "notes": "OpenML dataset id not given in the paper; 23512 is the common OpenML HIGGS"
+    },
+    {
+      "dataset_id": "electricity",
+      "name_in_paper": "ELECTRICITY (OpenML)",
+      "task": "classification",
+      "data_type": "tabular",
+      "n_classes": 2,
+      "input_shape_or_features": "numeric features (not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "quantile-binned (10 bins) -> one-hot",
+      "download_url": "https://www.openml.org/d/151",
+      "download_url_source": "well_known",
+      "notes": "OpenML dataset id not given in the paper"
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "name_in_paper": "MAGIC (OpenML)",
+      "task": "classification",
+      "data_type": "tabular",
+      "n_classes": 2,
+      "input_shape_or_features": "10 numeric features (standard; not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "quantile-binned (10 bins) -> one-hot",
+      "download_url": "https://www.openml.org/d/1120",
+      "download_url_source": "well_known",
+      "notes": "OpenML dataset id not given in the paper"
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "name_in_paper": "PHISHING (OpenML)",
+      "task": "classification",
+      "data_type": "tabular",
+      "n_classes": 2,
+      "input_shape_or_features": "categorical features (not stated)",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "one-hot encoded directly",
+      "download_url": "https://www.openml.org/d/4534",
+      "download_url_source": "well_known",
+      "notes": "OpenML dataset id not given in the paper"
+    },
+    {
+      "dataset_id": "mnist",
+      "name_in_paper": "MNIST (Keras)",
+      "task": "classification",
+      "data_type": "image",
+      "n_classes": 10,
+      "input_shape_or_features": "28x28 grayscale",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "pixel intensity > 75 -> 1",
+      "download_url": "http://yann.lecun.com/exdb/mnist/",
+      "download_url_source": "well_known",
+      "notes": "the paper names only IMDB and REUTERS as using native splits, so MNIST used the stratified 80/20 split"
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "name_in_paper": "FMNIST (Keras)",
+      "task": "classification",
+      "data_type": "image",
+      "n_classes": 10,
+      "input_shape_or_features": "28x28 grayscale",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "pixel intensity > 75 -> 1",
+      "download_url": "https://keras.io/api/datasets/fashion_mnist/",
+      "download_url_source": "well_known",
+      "notes": "stratified 80/20 split (native split only for IMDB, REUTERS)"
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "name_in_paper": "KMNIST (Kuzushiji-MNIST)",
+      "task": "classification",
+      "data_type": "image",
+      "n_classes": 10,
+      "input_shape_or_features": "28x28 grayscale",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "stratified 80/20 train/test split (paper's default; sizes not stated); RandomOverSampler on the training part only",
+      "booleanization": "pixel intensity > 75 -> 1",
+      "download_url": "https://github.com/rois-codh/kmnist",
+      "download_url_source": "well_known",
+      "notes": "stratified 80/20 split (native split only for IMDB, REUTERS)"
+    },
+    {
+      "dataset_id": "imdb",
+      "name_in_paper": "IMDB (Keras)",
+      "task": "sentiment classification",
+      "data_type": "text",
+      "n_classes": 2,
+      "input_shape_or_features": "5,000 most frequent words",
+      "train_size": 25000,
+      "val_size": null,
+      "test_size": 25000,
+      "split_as_reported": "native split (25,000 / 25,000, standard sizes, not stated in paper); RandomOverSampler on train",
+      "booleanization": "multi-hot bag-of-words",
+      "download_url": "https://ai.stanford.edu/~amaas/data/sentiment/",
+      "download_url_source": "well_known",
+      "notes": ""
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "name_in_paper": "REUTERS (Keras, top-10 classes)",
+      "task": "text categorization",
+      "data_type": "text",
+      "n_classes": 10,
+      "input_shape_or_features": "5,000 most frequent words",
+      "train_size": null,
+      "val_size": null,
+      "test_size": null,
+      "split_as_reported": "native (Keras) split restricted to the 10 most frequent topics; sizes not stated; RandomOverSampler on train",
+      "booleanization": "multi-hot bag-of-words",
+      "download_url": "https://keras.io/api/datasets/reuters/",
+      "download_url_source": "well_known",
+      "notes": "Keras Reuters newswire topics (46 classes) restricted to the 10 most frequent"
+    }
+  ],
+  "results": [
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 59.52,
+      "unit": "%",
+      "std_or_range": "± 1.60",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.34,
+      "unit": "literals",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 58.36,
+      "unit": "%",
+      "std_or_range": "± 0.87",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.02,
+      "unit": "literals",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 59.23,
+      "unit": "%",
+      "std_or_range": "± 1.25",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 2.43,
+      "unit": "literals",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 68.64,
+      "unit": "%",
+      "std_or_range": "± 0.79",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.85,
+      "unit": "literals",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 68.94,
+      "unit": "%",
+      "std_or_range": "± 1.12",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.26,
+      "unit": "literals",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 69.3,
+      "unit": "%",
+      "std_or_range": "± 1.27",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 2.77,
+      "unit": "literals",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 68.97,
+      "unit": "%",
+      "std_or_range": "± 0.94",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.74,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 68.57,
+      "unit": "%",
+      "std_or_range": "± 0.92",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.31,
+      "unit": "literals",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 69.36,
+      "unit": "%",
+      "std_or_range": "± 0.83",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 2.7,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 69.61,
+      "unit": "%",
+      "std_or_range": "± 0.85",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 12.41,
+      "unit": "literals",
+      "std_or_range": "± 0.55",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 70.99,
+      "unit": "%",
+      "std_or_range": "± 0.84",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 11.83,
+      "unit": "literals",
+      "std_or_range": "± 0.10",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 71.88,
+      "unit": "%",
+      "std_or_range": "± 1.06",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 4.37,
+      "unit": "literals",
+      "std_or_range": "± 0.29",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 63.25,
+      "unit": "%",
+      "std_or_range": "± 1.11",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 9.01,
+      "unit": "literals",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 63.36,
+      "unit": "%",
+      "std_or_range": "± 1.15",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 8.86,
+      "unit": "literals",
+      "std_or_range": "± 0.31",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 62.73,
+      "unit": "%",
+      "std_or_range": "± 1.79",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.3,
+      "unit": "literals",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 53.73,
+      "unit": "%",
+      "std_or_range": "± 1.31",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 9.92,
+      "unit": "literals",
+      "std_or_range": "± 0.20",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 54.27,
+      "unit": "%",
+      "std_or_range": "± 1.30",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 9.79,
+      "unit": "literals",
+      "std_or_range": "± 0.23",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 53.3,
+      "unit": "%",
+      "std_or_range": "± 1.66",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.7,
+      "unit": "literals",
+      "std_or_range": "± 0.14",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 66.19,
+      "unit": "%",
+      "std_or_range": "± 0.15",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 6.76,
+      "unit": "literals",
+      "std_or_range": "± 0.08",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 67.03,
+      "unit": "%",
+      "std_or_range": "± 0.62",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 6.38,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 68.11,
+      "unit": "%",
+      "std_or_range": "± 0.12",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "higgs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.69,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 79.23,
+      "unit": "%",
+      "std_or_range": "± 0.71",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 9.3,
+      "unit": "literals",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 78.34,
+      "unit": "%",
+      "std_or_range": "± 0.50",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 7.23,
+      "unit": "literals",
+      "std_or_range": "± 0.08",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 80.36,
+      "unit": "%",
+      "std_or_range": "± 0.52",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "electricity",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 2.96,
+      "unit": "literals",
+      "std_or_range": "± 0.08",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 83.21,
+      "unit": "%",
+      "std_or_range": "± 0.83",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 8.86,
+      "unit": "literals",
+      "std_or_range": "± 0.42",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 81.67,
+      "unit": "%",
+      "std_or_range": "± 0.90",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 7.48,
+      "unit": "literals",
+      "std_or_range": "± 0.07",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 84.01,
+      "unit": "%",
+      "std_or_range": "± 0.90",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "magic-gamma-telescope",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.16,
+      "unit": "literals",
+      "std_or_range": "± 0.07",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 93.87,
+      "unit": "%",
+      "std_or_range": "± 0.54",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 16.96,
+      "unit": "literals",
+      "std_or_range": "± 0.95",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 93.81,
+      "unit": "%",
+      "std_or_range": "± 0.33",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 14.43,
+      "unit": "literals",
+      "std_or_range": "± 0.37",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 93.94,
+      "unit": "%",
+      "std_or_range": "± 0.58",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "phishing-websites",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 3.63,
+      "unit": "literals",
+      "std_or_range": "± 0.08",
+      "split": "test",
+      "config": "C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 96.77,
+      "unit": "%",
+      "std_or_range": "± 0.08",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 47.29,
+      "unit": "literals",
+      "std_or_range": "± 0.47",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 96.62,
+      "unit": "%",
+      "std_or_range": "± 0.09",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 47.67,
+      "unit": "literals",
+      "std_or_range": "± 0.42",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 96.85,
+      "unit": "%",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 8.49,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 86.24,
+      "unit": "%",
+      "std_or_range": "± 0.31",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 22.87,
+      "unit": "literals",
+      "std_or_range": "± 0.28",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 86.29,
+      "unit": "%",
+      "std_or_range": "± 0.30",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 23.07,
+      "unit": "literals",
+      "std_or_range": "± 0.35",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 85.97,
+      "unit": "%",
+      "std_or_range": "± 0.29",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "fashion-mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 6.02,
+      "unit": "literals",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 92.73,
+      "unit": "%",
+      "std_or_range": "± 0.11",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 17.99,
+      "unit": "literals",
+      "std_or_range": "± 0.13",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 92.34,
+      "unit": "%",
+      "std_or_range": "± 0.13",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 18.06,
+      "unit": "literals",
+      "std_or_range": "± 0.17",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 92.62,
+      "unit": "%",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "kuzushiji-mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 6.44,
+      "unit": "literals",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 85.3,
+      "unit": "%",
+      "std_or_range": "± 0.18",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 112.18,
+      "unit": "literals",
+      "std_or_range": "± 9.90",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 84.33,
+      "unit": "%",
+      "std_or_range": "± 0.24",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 37.87,
+      "unit": "literals",
+      "std_or_range": "± 0.67",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 86.19,
+      "unit": "%",
+      "std_or_range": "± 1.77",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "imdb",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 16.23,
+      "unit": "literals",
+      "std_or_range": "± 0.69",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 84.8,
+      "unit": "%",
+      "std_or_range": "± 0.21",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 196.15,
+      "unit": "literals",
+      "std_or_range": "± 11.51",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy",
+      "value": 85.26,
+      "unit": "%",
+      "std_or_range": "± 0.69",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "average clause size (literals per clause)",
+      "value": 188.19,
+      "unit": "literals",
+      "std_or_range": "± 27.36",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy",
+      "value": 84.86,
+      "unit": "%",
+      "std_or_range": "± 0.32",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "accuracy",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "average clause size (literals per clause)",
+      "value": 9.77,
+      "unit": "literals",
+      "std_or_range": "± 0.29",
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 3",
+      "notes": "mean ± std over 10 seeds at a fixed 10-epoch budget",
+      "metric_canonical": {
+        "name": "avg_clause_size",
+        "qualifier": "literals per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.99,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 2.02,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.27,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 0.79,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 1.01,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 0.9,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 292.67,
+      "unit": "features",
+      "std_or_range": "± 6.03",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 303.33,
+      "unit": "features",
+      "std_or_range": "± 4.04",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 243.0,
+      "unit": "features",
+      "std_or_range": "± 9.17",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p48124091; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.85,
+      "unit": "features",
+      "std_or_range": "± 0.07",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.82,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.23,
+      "unit": "features",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.16,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.57,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.47,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 284.33,
+      "unit": "features",
+      "std_or_range": "± 5.03",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 284.33,
+      "unit": "features",
+      "std_or_range": "± 3.21",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 234.33,
+      "unit": "features",
+      "std_or_range": "± 14.05",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82265990; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.96,
+      "unit": "features",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.91,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.19,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.35,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.63,
+      "unit": "features",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.53,
+      "unit": "features",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 270.67,
+      "unit": "features",
+      "std_or_range": "± 4.04",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 278.33,
+      "unit": "features",
+      "std_or_range": "± 4.51",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 223.67,
+      "unit": "features",
+      "std_or_range": "± 6.81",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-pigs",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node p82154888; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 5.56,
+      "unit": "features",
+      "std_or_range": "± 0.26",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 5.56,
+      "unit": "features",
+      "std_or_range": "± 0.12",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 2.33,
+      "unit": "features",
+      "std_or_range": "± 0.12",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 0.01,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 0.01,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 0.15,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 50.0,
+      "unit": "features",
+      "std_or_range": "± 1.73",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 47.67,
+      "unit": "features",
+      "std_or_range": "± 1.53",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 38.0,
+      "unit": "features",
+      "std_or_range": "± 2.65",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node WindFieldMt; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 5.11,
+      "unit": "features",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 5.11,
+      "unit": "features",
+      "std_or_range": "± 0.10",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 2.1,
+      "unit": "features",
+      "std_or_range": "± 0.04",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.44,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 2.58,
+      "unit": "features",
+      "std_or_range": "± 0.02",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 3.07,
+      "unit": "features",
+      "std_or_range": "± 0.01",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 45.67,
+      "unit": "features",
+      "std_or_range": "± 1.53",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 47.67,
+      "unit": "features",
+      "std_or_range": "± 0.58",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 43.33,
+      "unit": "features",
+      "std_or_range": "± 3.79",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node CombMoisture; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 4.36,
+      "unit": "features",
+      "std_or_range": "± 0.03",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 4.36,
+      "unit": "features",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "wrong features per clause (outside the Markov blanket)",
+      "value": 1.81,
+      "unit": "features",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 3.38,
+      "unit": "features",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 3.51,
+      "unit": "features",
+      "std_or_range": "± 0.05",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "missing features per clause (Markov-blanket features not in the clause)",
+      "value": 4.53,
+      "unit": "features",
+      "std_or_range": "± 0.06",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "per clause",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 47.0,
+      "unit": "features",
+      "std_or_range": "± 1.00",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 47.33,
+      "unit": "features",
+      "std_or_range": "± 0.58",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total wrong features (outside the Markov blanket, all clauses)",
+      "value": 45.0,
+      "unit": "features",
+      "std_or_range": "± 1.00",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_wrong_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0,
+      "unit": "features",
+      "std_or_range": "± 0.00",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0.33,
+      "unit": "features",
+      "std_or_range": "± 0.58",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "bn-hailfinder",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "total missing features (Markov-blanket features in no clause)",
+      "value": 0.33,
+      "unit": "features",
+      "std_or_range": "± 0.58",
+      "split": "test",
+      "config": "target node CurPropConv; C=100, T=1000, s=1.0, 10 epochs, weighted clauses",
+      "source_location": "Table 4",
+      "notes": "mean ± std; std pattern (0.33 ± 0.58) implies 3 runs",
+      "metric_canonical": {
+        "name": "mb_missing_features",
+        "qualifier": "total over clauses",
+        "kind": "interpretability"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy after 100 epochs",
+      "value": 97.87,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy after 100 epochs",
+      "value": 97.07,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "mnist",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy after 100 epochs",
+      "value": 98.01,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=1000, T=5000, s=10.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy after 100 epochs",
+      "value": 84.01,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "Weighted TM + Type III feedback (TM3)",
+      "is_tm": true,
+      "is_proposed": false,
+      "metric": "accuracy after 100 epochs",
+      "value": 84.7,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    },
+    {
+      "dataset_id": "reuters-21578-r10",
+      "model": "TM-MCAF (Weighted TM + Minimal Co-Activation Feedback)",
+      "is_tm": true,
+      "is_proposed": true,
+      "metric": "accuracy after 100 epochs",
+      "value": 85.49,
+      "unit": "%",
+      "std_or_range": null,
+      "split": "test",
+      "config": "C=50, T=1000, s=1.0, 100 epochs, weighted clauses",
+      "source_location": "Sec. 4.2 'Convergence Behavior' (Figs. 1, 5)",
+      "notes": "final accuracies quoted in the text for the 100-epoch convergence runs",
+      "metric_canonical": {
+        "name": "accuracy",
+        "qualifier": "after 100 epochs",
+        "kind": "quality"
+      }
+    }
+  ],
+  "extraction_notes": "All three methods use weighted clauses; C, T, s fixed per category (Table 2) and the clause-count scope (per class or total) is not stated. Table 3: mean ± std over 10 seeds at 10 epochs; Table 4: n runs not stated, std values (0.33 ± 0.58) imply 3. Bayesian/tabular hyper-parameters were chosen on CombMoisture and text ones on REUTERS (Appendix, Figs. 9-10), both reported datasets, with no validation set mentioned. Bayesian-network rows are one dataset per network; the target node is in `config`. Number of samples drawn from the networks, network sizes and per-node class counts are not given. Not extracted: the 'Average' row of Table 3 (TM 76.80 / TM3 76.68 / TM-MCAF 77.25 %, clause size 32.04 / 26.03 / 5.31), Wilcoxon p-values (clause size p = 6.1e-5 vs both; accuracy p = 0.121 vs TM, 0.073 vs TM3), training times (said to be in Table 3 but not printed), and figure-only curves (REUTERS TM clause size ~221 at epoch 10, >670 at epoch 100). Hardware: MacBook Pro, Apple M3, 16 GB. Implementation not named (inputs are 'binary uint32 literals')."
+}

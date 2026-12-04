@@ -1,0 +1,1386 @@
+{
+  "paper_id": "2026_Pruning_Redundant_Literals_via_Minimal_Co_Firing_Clauses_arXiv2612.01468",
+  "extracted": {
+    "by": "agent",
+    "date": "2026-12-04",
+    "pages_read": "1-9"
+  },
+  "paper": {
+    "primary_task_family": "classification",
+    "code_available": false,
+    "seeds_stated": false,
+    "hyperparameters_complete": "partial",
+    "interpretability_evidence": "clause_analysis",
+    "evidence": {
+      "code_available": "no code link in the paper",
+      "seeds_stated": "Sec. 4.1 says 10 seeds but not their values",
+      "hyperparameters_complete": "Table 2 gives C, T, s, epochs per category; clause scope, number of TA states and implementation not stated",
+      "interpretability_evidence": "Table 4 Markov-blanket analysis of clause literals; Figs. 6-8 per-pixel literal-contribution maps"
+    }
+  },
+  "usages": [
+    {
+      "usage_index": 0,
+      "dataset_id": "bn-pigs",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "not_reported",
+      "n_classes": "not_reported",
+      "modality": "tabular",
+      "synthetic": true,
+      "domain": "generic",
+      "task_detail": {
+        "n_classes": "not_reported",
+        "label_type": "not_reported",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": null,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Categorical node values label-encoded, then one-hot encoded."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random"
+      }
+    },
+    {
+      "usage_index": 1,
+      "dataset_id": "bn-hailfinder",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "not_reported",
+      "n_classes": "not_reported",
+      "modality": "tabular",
+      "synthetic": true,
+      "domain": "generic",
+      "task_detail": {
+        "n_classes": "not_reported",
+        "label_type": "not_reported",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": null,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Categorical node values label-encoded, then one-hot encoded."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random"
+      }
+    },
+    {
+      "usage_index": 2,
+      "dataset_id": "higgs",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "binary",
+      "n_classes": 2,
+      "modality": "tabular",
+      "synthetic": false,
+      "domain": "science",
+      "task_detail": {
+        "n_classes": 2,
+        "label_type": "binary",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": 10,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Numeric features quantile-binned into 10 bins, then one-hot encoded."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "n_classes": "standard binary OpenML task; the paper does not print the class count"
+      }
+    },
+    {
+      "usage_index": 3,
+      "dataset_id": "electricity",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "binary",
+      "n_classes": 2,
+      "modality": "tabular",
+      "synthetic": false,
+      "domain": "finance",
+      "task_detail": {
+        "n_classes": 2,
+        "label_type": "binary",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": 10,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Numeric features quantile-binned into 10 bins, then one-hot encoded."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "n_classes": "standard binary OpenML task; the paper does not print the class count"
+      }
+    },
+    {
+      "usage_index": 4,
+      "dataset_id": "magic-gamma-telescope",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "binary",
+      "n_classes": 2,
+      "modality": "tabular",
+      "synthetic": false,
+      "domain": "science",
+      "task_detail": {
+        "n_classes": 2,
+        "label_type": "binary",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": 10,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Numeric features quantile-binned into 10 bins, then one-hot encoded."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "n_classes": "standard binary OpenML task; the paper does not print the class count"
+      }
+    },
+    {
+      "usage_index": 5,
+      "dataset_id": "phishing-websites",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "binary",
+      "n_classes": 2,
+      "modality": "tabular",
+      "synthetic": false,
+      "domain": "security",
+      "task_detail": {
+        "n_classes": 2,
+        "label_type": "binary",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "one_hot",
+        "bits_per_feature": "not_reported",
+        "n_bins": null,
+        "threshold": null,
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "train",
+        "description": "Features one-hot encoded directly."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'encoders/binarizers are fitted on the training split only'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "n_classes": "standard binary OpenML task; the paper does not print the class count"
+      }
+    },
+    {
+      "usage_index": 6,
+      "dataset_id": "mnist",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "image",
+      "synthetic": false,
+      "domain": "vision",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "fixed_threshold",
+        "bits_per_feature": 1,
+        "n_bins": null,
+        "threshold": 75,
+        "n_boolean_features": 784,
+        "n_literals": 1568,
+        "fit_on": "train",
+        "description": "Pixel intensity > 75 -> 1."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "booleanization.n_boolean_features": "28x28 images, one bit per pixel"
+      }
+    },
+    {
+      "usage_index": 7,
+      "dataset_id": "fashion-mnist",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "image",
+      "synthetic": false,
+      "domain": "vision",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "fixed_threshold",
+        "bits_per_feature": 1,
+        "n_bins": null,
+        "threshold": 75,
+        "n_boolean_features": 784,
+        "n_literals": 1568,
+        "fit_on": "train",
+        "description": "Pixel intensity > 75 -> 1."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "booleanization.n_boolean_features": "28x28 images, one bit per pixel"
+      }
+    },
+    {
+      "usage_index": 8,
+      "dataset_id": "kuzushiji-mnist",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "image",
+      "synthetic": false,
+      "domain": "vision",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "fixed_threshold",
+        "bits_per_feature": 1,
+        "n_bins": null,
+        "threshold": 75,
+        "n_boolean_features": 784,
+        "n_literals": 1568,
+        "fit_on": "train",
+        "description": "Pixel intensity > 75 -> 1."
+      },
+      "split": {
+        "protocol": "random_holdout",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4"
+      },
+      "inferred": {
+        "split.protocol": "'stratified 80/20 train/test split'; stratified splits are drawn at random",
+        "booleanization.n_boolean_features": "28x28 images, one bit per pixel"
+      }
+    },
+    {
+      "usage_index": 9,
+      "dataset_id": "imdb",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "binary",
+      "n_classes": 2,
+      "modality": "text",
+      "synthetic": false,
+      "domain": "nlp",
+      "task_detail": {
+        "n_classes": 2,
+        "label_type": "binary",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "vocabulary_cap",
+          "params": "5,000 most frequent words"
+        },
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "bag_of_words_presence",
+        "bits_per_feature": "not_reported",
+        "n_bins": null,
+        "threshold": null,
+        "n_boolean_features": 5000,
+        "n_literals": 10000,
+        "fit_on": "train",
+        "description": "Multi-hot bag-of-words over the 5,000 most frequent words."
+      },
+      "split": {
+        "protocol": "official",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'Datasets and Preprocessing'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4",
+        "n_classes": "IMDB sentiment"
+      },
+      "inferred": {}
+    },
+    {
+      "usage_index": 10,
+      "dataset_id": "reuters-21578-r10",
+      "task_family": "classification",
+      "setting_tags": [
+        "interpretability"
+      ],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "text",
+      "synthetic": false,
+      "domain": "nlp",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "training part balanced with RandomOverSampler"
+      },
+      "preprocessing": [
+        {
+          "step": "vocabulary_cap",
+          "params": "5,000 most frequent words"
+        },
+        {
+          "step": "resampling",
+          "params": "RandomOverSampler on the training split only"
+        }
+      ],
+      "booleanization": {
+        "method": "bag_of_words_presence",
+        "bits_per_feature": "not_reported",
+        "n_bins": null,
+        "threshold": null,
+        "n_boolean_features": 5000,
+        "n_literals": 10000,
+        "fit_on": "train",
+        "description": "Multi-hot bag-of-words over the 5,000 most frequent words."
+      },
+      "split": {
+        "protocol": "official",
+        "k_folds": null,
+        "validation_used_for": "none"
+      },
+      "evidence": {
+        "booleanization": "Table 1; Sec. 4.1 'Datasets and Preprocessing'",
+        "split": "Sec. 4.1 'Splits and Class Balance', p. 4",
+        "n_classes": "Sec. 4.1 'only the top 10 most frequent classes'"
+      },
+      "inferred": {}
+    }
+  ],
+  "configs": [
+    {
+      "result_indices": [
+        0,
+        1,
+        6,
+        7,
+        12,
+        13,
+        18,
+        19,
+        24,
+        25,
+        30,
+        31
+      ],
+      "label": "Weighted TM, bayes, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        2,
+        3,
+        8,
+        9,
+        14,
+        15,
+        20,
+        21,
+        26,
+        27,
+        32,
+        33
+      ],
+      "label": "TM3, bayes, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        4,
+        5,
+        10,
+        11,
+        16,
+        17,
+        22,
+        23,
+        28,
+        29,
+        34,
+        35
+      ],
+      "label": "TM-MCAF, bayes, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        36,
+        37,
+        42,
+        43,
+        48,
+        49,
+        54,
+        55
+      ],
+      "label": "Weighted TM, tab, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "settings picked on CombMoisture (a different dataset), split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        38,
+        39,
+        44,
+        45,
+        50,
+        51,
+        56,
+        57
+      ],
+      "label": "TM3, tab, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "settings picked on CombMoisture (a different dataset), split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        40,
+        41,
+        46,
+        47,
+        52,
+        53,
+        58,
+        59
+      ],
+      "label": "TM-MCAF, tab, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "settings picked on CombMoisture (a different dataset), split used for that not stated"
+      }
+    },
+    {
+      "result_indices": [
+        60,
+        61,
+        66,
+        67,
+        72,
+        73
+      ],
+      "label": "Weighted TM, img, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        62,
+        63,
+        68,
+        69,
+        74,
+        75
+      ],
+      "label": "TM3, img, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        64,
+        65,
+        70,
+        71,
+        76,
+        77
+      ],
+      "label": "TM-MCAF, img, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        78,
+        79,
+        84,
+        85
+      ],
+      "label": "Weighted TM, text, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned"
+      }
+    },
+    {
+      "result_indices": [
+        80,
+        81,
+        86,
+        87
+      ],
+      "label": "TM3, text, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned"
+      }
+    },
+    {
+      "result_indices": [
+        82,
+        83,
+        88,
+        89
+      ],
+      "label": "TM-MCAF, text, T3",
+      "statistic": "mean",
+      "n_runs": 10,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Sec. 4.1 'mean ± standard deviation over 10 seeds'; Table 3 caption",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned"
+      }
+    },
+    {
+      "result_indices": [
+        90,
+        93,
+        96,
+        99,
+        102,
+        105,
+        108,
+        111,
+        114,
+        117,
+        120,
+        123,
+        126,
+        129,
+        132,
+        135,
+        138,
+        141,
+        144,
+        147,
+        150,
+        153,
+        156,
+        159
+      ],
+      "label": "Weighted TM, bayes, T4",
+      "statistic": "mean",
+      "n_runs": 3,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Table 4 prints mean ± std",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated",
+        "n_runs": "not stated; std 0.58 on a mean of 0.33 for a count is exactly one non-zero of 3 runs"
+      }
+    },
+    {
+      "result_indices": [
+        91,
+        94,
+        97,
+        100,
+        103,
+        106,
+        109,
+        112,
+        115,
+        118,
+        121,
+        124,
+        127,
+        130,
+        133,
+        136,
+        139,
+        142,
+        145,
+        148,
+        151,
+        154,
+        157,
+        160
+      ],
+      "label": "TM3, bayes, T4",
+      "statistic": "mean",
+      "n_runs": 3,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Table 4 prints mean ± std",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated",
+        "n_runs": "not stated; std 0.58 on a mean of 0.33 for a count is exactly one non-zero of 3 runs"
+      }
+    },
+    {
+      "result_indices": [
+        92,
+        95,
+        98,
+        101,
+        104,
+        107,
+        110,
+        113,
+        116,
+        119,
+        122,
+        125,
+        128,
+        131,
+        134,
+        137,
+        140,
+        143,
+        146,
+        149,
+        152,
+        155,
+        158,
+        161
+      ],
+      "label": "TM-MCAF, bayes, T4",
+      "statistic": "mean",
+      "n_runs": 3,
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 10,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "statistic": "Table 4 prints mean ± std",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Table 2"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on CombMoisture (a reported dataset); split used for that not stated",
+        "n_runs": "not stated; std 0.58 on a mean of 0.33 for a count is exactly one non-zero of 3 runs"
+      }
+    },
+    {
+      "result_indices": [
+        162
+      ],
+      "label": "Weighted TM, img, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    },
+    {
+      "result_indices": [
+        163
+      ],
+      "label": "TM3, img, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    },
+    {
+      "result_indices": [
+        164
+      ],
+      "label": "TM-MCAF, img, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": false,
+      "tm_config": {
+        "n_clauses": 1000,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": 10.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    },
+    {
+      "result_indices": [
+        165
+      ],
+      "label": "Weighted TM, text, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned",
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    },
+    {
+      "result_indices": [
+        166
+      ],
+      "label": "TM3, text, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned",
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    },
+    {
+      "result_indices": [
+        167
+      ],
+      "label": "TM-MCAF, text, E100",
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 50,
+        "clauses_scope": "not_reported",
+        "T": 1000,
+        "s": 1.0,
+        "epochs": 100,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": null,
+        "weighted": true,
+        "implementation": "not_reported",
+        "hardware": "MacBook Pro, Apple M3, 16 GB RAM"
+      },
+      "evidence": {
+        "value": "Sec. 4.2 'Convergence Behavior', p. 6",
+        "tm_config": "Table 2; Appendix 'Hyperparameter Tuning'",
+        "weighted": "Sec. 4.1 'all using weighted clauses'",
+        "hardware": "Sec. 4.1 'Hardware'",
+        "epochs": "Sec. 4.2 'over 100 epochs'"
+      },
+      "inferred": {
+        "selection_on_test": "C, s picked by accuracy on REUTERS (a reported dataset); no validation set mentioned",
+        "tm_config": "100-epoch runs of Figs. 1-5; the text does not restate C, T, s, taken from Table 2"
+      }
+    }
+  ],
+  "corrections": [],
+  "notes": "Written from the record extraction of the same day (both by agent, from the PDF text). Bayesian network rows: target node per result in `config`; the class count of each node is not stated. The 80/20 split applies to every dataset but IMDB and REUTERS, including the three image sets. Domains for the OpenML sets are by dataset (HIGGS/MAGIC physics, ELECTRICITY price, PHISHING security)."
+}
