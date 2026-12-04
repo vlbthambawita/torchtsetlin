@@ -188,10 +188,11 @@ class _GraphMixin:
         return bool(getattr(xb, "is_padded", False)) and super()._graphs_ok(seq, xb, fuse)  # type: ignore[misc]
 
     def _graph_key(self, seq: bool, xb: GraphBatch, y_t: Tensor) -> tuple:  # type: ignore[override]
-        """The base key on the node features, plus the padded edge layout."""
+        """The base key on the node features, plus the padded edge layout and ``full_nodes``,
+        which picks the evaluation path (bit-packed without a node mask, issue #35)."""
         e, _, _ = xb._padded  # type: ignore[misc]
         return super()._graph_key(seq, xb.node_features, y_t) + (  # type: ignore[misc]
-            tuple(e.shape), xb.node_type is not None, xb.n_edge_types)
+            tuple(e.shape), xb.node_type is not None, xb.n_edge_types, bool(xb.full_nodes))
 
     # ---- message passing -----------------------------------------------------------
     def _bind_matrix(self, dtype: torch.dtype) -> Tensor:

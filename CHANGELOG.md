@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Fix: graph TM CUDA graphs keep full and padded batches apart** (issue #35). A depth-1
+update captured for a batch whose graphs fill every node slot (`GraphBatch.full_nodes`,
+bit-packed evaluation without a node mask) was replayed for a padded batch of the same shape,
+so all-zero padding nodes could match clauses and receive feedback. `full_nodes` is now part of
+the capture key. Affected: depth-1, single-node-type `GraphTsetlinMachine` training on CUDA
+with Triton and CUDA graphs on, when one padded shape saw both full and partly padded batches;
+such models should be retrained. `cuda_graphs = False` was a workaround.
+
 **Fix: `BitPlaneEncoder` honours `channel_dim`** (issue #47). The argument was stored but
 ignored: inputs with 3 or more dimensions always had their bit planes stacked into dimension 1,
 so channel-last images `(N, H, W, C)` with `channel_dim=-1` came out as `(N, H*n_bits, W, C)`

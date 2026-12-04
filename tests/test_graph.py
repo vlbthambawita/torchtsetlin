@@ -776,3 +776,44 @@ def test_kernel_path_is_exact_and_only_taken_for_full_depth_one_batches(monkeypa
     tt.GraphTsetlinMachine(5, 2, 10, T=6, n_edge_types=2).to(CUDA).eval().evaluate_clauses(r)
     tt.GraphTsetlinMachine(g.n_features, 3, 10, T=6, depth=2, message_size=8).to(CUDA).eval().evaluate_clauses(g)
     assert calls["n"] == 0
+
+
+@needs_triton
+def test_replays_keep_full_and_padded_batches_apart():
+    """Issue #35: a capture made for a full batch (bit-packed path, no node mask) replayed
+    for a padded batch of the same shape, so padding nodes matched clauses."""
+    full = GraphBatch.from_graphs([torch.ones(2, 1), torch.ones(2, 1)]).pad().to(CUDA)
+    part = GraphBatch.from_graphs([torch.ones(1, 1), torch.ones(1, 1)]).pad(max_nodes=2, max_edges=0).to(CUDA)
+    assert full.full_nodes and not part.full_nodes and full.shape == part.shape
+    m = tt.GraphTsetlinMachine(1, 2, 2, T=10, depth=1).to(CUDA)
+    m.ta_state.zero_()
+    m.ta_state[:, 1] = 255  # every clause requires NOT x0: only padding could match
+    m.weights.fill_(1)  # no cancelling votes
+    m._refresh_include()
+    y = torch.zeros(2, dtype=torch.long, device=CUDA)
+    for _ in range(5):
+        m.update(full, y)  # warm up, capture, replay
+    assert m.update(part, y).abs().sum().item() == 0
+
+
+@needs_triton
+@pytest.mark.parametrize("first_full", [True, False])
+def test_alternating_full_and_padded_batches_replay_the_right_path(first_full):
+    gen = torch.Generator().manual_seed(35)
+    P, F = 3, 6
+
+    def batch(sizes):
+        return GraphBatch.from_graphs([torch.rand(n, F, generator=gen) > 0.5 for n in sizes]).pad(
+            max_nodes=P, max_edges=0).to(CUDA)
+
+    torch.manual_seed(0)
+    m = tt.GraphTsetlinMachine(F, 2, 10, T=8, s=3.0, depth=1).to(CUDA)
+    y = torch.randint(0, 2, (4,), device=CUDA)
+    order = [True, False] if first_full else [False, True]
+    for step in range(10):  # every key is captured on its third use and replayed after
+        for is_full in order:
+            x = batch([P] * 4 if is_full else [1, 2, P, 1])
+            assert x.full_nodes == is_full
+            expected = m(x).clamp(-m.T, m.T)  # eager, training semantics; update clamps
+            assert torch.equal(m.update(x, y), expected), (step, is_full)
+    assert {key[-1] for key in m.__dict__["_graphs"]} == {True, False}  # a capture per path
