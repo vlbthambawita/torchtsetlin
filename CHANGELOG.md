@@ -11,7 +11,9 @@ to `$TORCHTSETLIN_DATA` or `./data`. New classes: `HIGGS`, `Electricity`, `Magic
 networks, forward-sampled locally, with `markov_blanket()`), `IMDB` and `Reuters` (the Keras
 word-index files, with Keras's `load_data` rules) and `BooleanImageDataset` (MNIST,
 Fashion-MNIST and KMNIST through torchvision, thresholded at 75). Each uses the paper's
-Booleanization by default and fits it on the training split only. Also new:
+Booleanization by default and fits it on the training split only; `encoder=` replaces it
+with any encoder (a copy is fitted on the training split, categorical columns stay one-hot,
+text encoders get padded word-index batches). Also new:
 `QuantileOneHotEncoder` (the bins of scikit-learn's quantile `KBinsDiscretizer`, one-hot,
 with categorical columns), `stratified_split` and `random_oversample`. No new dependency;
 the image datasets need the `vision` extra. Guide: *Guides → Benchmark datasets*; example:

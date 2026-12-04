@@ -58,6 +58,37 @@ The paper does not specify every step, so the loaders make these documented choi
   and out-of-vocabulary, a word of rank `r` is index `r + 3`, and every index at or above
   `num_words` becomes 2. The tests check this against the Keras `load_data` rules.
 
+## Choosing the encoding
+
+Every loader takes `encoder=`: any Booleanization encoder (or a callable returning Booleans)
+replaces the paper's default. The loader fits a **copy** of it on the training split, also
+when you build the test split, so both splits share thresholds and your own object stays
+unchanged:
+
+```python
+enc = tt.data.ThermometerEncoder(8)
+train = tt.data.HIGGS(root, encoder=enc)
+test = tt.data.HIGGS(root, train=False, encoder=enc)          # same thresholds as train
+
+tt.data.BooleanImageDataset("fashion-mnist", root, encoder=tt.data.AdaptiveThresholdEncoder(11, 2.0))
+tt.data.IMDB(root, encoder=tt.data.HypervectorEncoder(5000, dim=2048))
+```
+
+| Loader | What the encoder receives |
+|---|---|
+| tables (`HIGGS`, `Electricity`, `MagicTelescope`) | the numeric columns as `(N, F)` floats; categorical columns stay one-hot and are appended |
+| all-categorical tables (`PhishingWebsites`, `BayesianNetworkDataset`) | every column as category codes `(N, F)` |
+| `BooleanImageDataset` | float images `(N, 1, 28, 28)` scaled to `[0, 1]` (`threshold` is then unused) |
+| `IMDB`, `Reuters` | the word indices of a batch of documents, `(n, max_len)` padded with `-1` (the input of `HypervectorEncoder`), after the `num_words` cut |
+
+The encoder must return Boolean (or 0/1) values. `dataset.encoder` is the fitted copy. For
+tables, `feature_names` come from the encoder's `feature_names(names)` when it has one
+(`ThermometerEncoder` does, e.g. `"m_bb>=0.86"`), otherwise they read `"column#k"`; the
+one-hot categorical bits keep names such as `"day=3"`.
+
+Smaller changes need no encoder: `n_bins=` (tables), `threshold=` (images) and `num_words=`
+(text).
+
 ## Using the loaded data
 
 Every dataset exposes the same attributes:

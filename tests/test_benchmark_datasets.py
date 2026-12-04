@@ -347,3 +347,63 @@ def test_real_downloads(tmp_path):
     assert len(tt.data.PhishingWebsites(tmp_path, download=True)) == 8844
     assert tt.data.BayesianNetworkDataset("hailfinder", "WindFieldMt", tmp_path, download=True).x.shape == (8000, 221)
     assert len(tt.data.Reuters(tmp_path, download=True)) == 7627
+
+
+# ---------------------------------------------------------------------- encoder= argument
+def test_tabular_encoder_takes_numeric_columns_and_keeps_categories_one_hot(fake_openml):
+    root = fake_openml
+    enc = tt.data.ThermometerEncoder(3)
+    tr = _FakeOpenML(root, download=True, encoder=enc)
+    te = _FakeOpenML(root, train=False, encoder=enc)
+    assert not enc.is_fitted  # the caller's encoder is copied, never fitted in place
+    assert tr.x.shape == (len(tr), 3 + 3) and te.x.shape == (len(te), 6)
+    assert torch.equal(tr.encoder.thresholds, te.encoder.thresholds)  # fitted on the training split
+    ref = tt.data.ThermometerEncoder(3).fit(tr.data[:, :1])
+    assert torch.equal(tr.x[:, :3], ref(tr.data[:, :1])) and torch.equal(te.x[:, :3], ref(te.data[:, :1]))
+    assert tr.feature_names[3:] == ["colour=red", "colour=dark blue", "colour=green"]
+    assert tr.feature_names[0].startswith("num a>=") and tr.feature_groups.tolist() == [0, 0, 0, 1, 1, 1]
+    with pytest.raises(ValueError, match="booleanize=True"):
+        _FakeOpenML(root, booleanize=False, encoder=enc)
+
+
+def test_all_categorical_tables_give_the_encoder_the_codes(toy_network):
+    d = tt.data.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=300,
+                                       encoder=tt.data.BitPlaneEncoder(2))
+    assert d.x.shape == (len(d), 3 * 2) and d.feature_names[:2] == ["A#0", "A#1"]
+    assert torch.equal(d.x, tt.data.BitPlaneEncoder(2)(d.data))
+
+
+def test_text_encoder_gets_padded_word_indices(fake_keras):
+    root, _, _ = fake_keras
+    hv = tt.data.HypervectorEncoder(8, dim=64, n_bits=4)
+    d = tt.data.IMDB(root, download=True, num_words=8, encoder=hv)
+    padded = torch.full((len(d), max(len(d.sequence(i)) for i in range(len(d)))), -1)
+    for i in range(len(d)):
+        padded[i, : len(d.sequence(i))] = d.sequence(i)
+    assert d.x.shape == (20, 64) and d.n_features == 64 and torch.equal(d.x, hv(padded))
+    r = tt.data.Reuters(root, train=False, download=True, top_classes=2, num_words=8, encoder=hv)
+    assert r.x.shape[1] == 64
+    with pytest.raises(TypeError, match="Boolean"):
+        tt.data.IMDB(root, num_words=8, encoder=lambda t: t.float() * 3)
+
+
+def test_image_encoder_is_fitted_on_the_training_images(monkeypatch, tmp_path):
+    tvd = pytest.importorskip("torchvision.datasets")
+
+    class FakeMNIST:
+        def __init__(self, root, train, download):
+            n = 50 if train else 20
+            g = torch.Generator().manual_seed(int(train))
+            self.data = torch.randint(0, 256, (n, 4, 4), dtype=torch.uint8, generator=g)
+            self.targets = torch.arange(n) % 5
+            self.classes = [str(c) for c in range(5)]
+
+    monkeypatch.setattr(tvd, "MNIST", FakeMNIST)
+    enc = tt.data.ThermometerEncoder(2, flatten=True)  # quantile thresholds: needs a fit
+    te = tt.data.BooleanImageDataset("mnist", tmp_path, train=False, encoder=enc)
+    train_images = FakeMNIST(None, True, False).data.unsqueeze(1).float() / 255
+    ref = tt.data.ThermometerEncoder(2, flatten=True).fit(train_images)
+    assert torch.equal(te.encoder.thresholds, ref.thresholds)
+    assert torch.equal(te.x, ref(te.data.unsqueeze(1).float() / 255)) and te.x.shape == (20, 32)
+    agt = tt.data.BooleanImageDataset("mnist", tmp_path, encoder=tt.data.AdaptiveThresholdEncoder(3, 0.0))
+    assert agt.x.shape == (50, 1, 4, 4) and agt.x.dtype == torch.bool
