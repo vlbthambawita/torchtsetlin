@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.6 (2026-12-04)
 
 **Fix: large `Conv3d*` models stay on the fused CUDA path** (issue #17). The patch block of
 the dense path charged the model's own `(C, 2F)` include mask (`2·C·L`) against the per-chunk
