@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import torch
 from torch import Tensor
@@ -74,6 +74,27 @@ class RegressionTsetlinMachine(TsetlinMachineBase):
         if y_max <= y_min:
             raise ValueError("y_max must be larger than y_min")
         self.y_min, self.y_max = float(y_min), float(y_max)
+
+    # ------------------------------------------------------------------ checkpointing
+    # The target range lives in Python floats (the update path and the CUDA graph keys read
+    # them), so it is saved as extra state: exact values, no device moves (issue #39).
+    def get_extra_state(self) -> Dict[str, Any]:
+        known = self.y_min is not None and self.y_max is not None
+        return {"y_range": (self.y_min, self.y_max) if known else None}
+
+    def set_extra_state(self, state: Any) -> None:
+        y_range = state.get("y_range") if isinstance(state, dict) else None
+        if y_range is not None:  # a checkpoint saved before any update keeps the current range
+            self.set_range(*y_range)
+
+    def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):  # type: ignore[override]
+        n_missing = len(missing_keys)
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
+        )
+        key = prefix + "_extra_state"
+        if key not in state_dict and key in missing_keys[n_missing:]:
+            missing_keys.remove(key)  # older checkpoints have no range: keep the current one
 
     def _check_range(self) -> None:
         if self.y_min is None or self.y_max is None:

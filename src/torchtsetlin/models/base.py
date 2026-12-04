@@ -991,15 +991,12 @@ class TsetlinMachineBase(nn.Module):
         key = prefix + "ta_state"
         if key in state_dict and not self.is_initialized:
             loaded = state_dict[key]
-            if loaded.dim() == 2 and loaded.numel() > 0:
+            # materialise a lazy model only from a checkpoint of the same clause count
+            if loaded.dim() == 2 and loaded.numel() > 0 and loaded.shape[0] == self.n_clauses_total:
                 self._initialize_state(loaded.shape[1] // 2, self.ta_state.device)
-        for name in list(self._buffers.keys()):
-            k = prefix + name
-            buf = self._buffers[name]
-            if k in state_dict and buf is not None and buf.shape != state_dict[k].shape:
-                self._buffers[name] = torch.empty(
-                    state_dict[k].shape, dtype=buf.dtype, device=buf.device
-                )
+        # Every other persistent buffer is shaped by the constructor arguments, so any shape
+        # left that differs from the checkpoint is a different model: PyTorch's size check
+        # rejects it (issue #40; buffers used to be resized to fit, leaving stale metadata).
         return super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
 
     def parameters(self, recurse: bool = True):  # type: ignore[override]

@@ -375,3 +375,40 @@ def test_trainer_evaluate_and_predict_keep_the_model_mode(start_training):
     with pytest.raises(ValueError):
         trainer.evaluate((torch.ones(1, 5), y))  # wrong feature count
     assert m.training is start_training
+
+
+def test_integer_encoders_take_tensors_arrays_and_lists_alike(device):
+    """Issue #38: OneHot / BitPlane / Hypervector went through NumPy and rejected CUDA tensors."""
+    import numpy as np
+
+    rows = [[0, 2], [1, 0], [2, 1]]
+    ref_oh = OneHotEncoder().fit(rows)
+    ref_bp = BitPlaneEncoder(4)(rows)
+    hv = HypervectorEncoder(3, dim=64, n_bits=4, bind_position=True)
+    ref_hv = hv(rows)
+    for x in (np.asarray(rows), torch.tensor(rows), torch.tensor(rows, device=device)):
+        oh = OneHotEncoder().fit(x)
+        assert oh.n_categories.tolist() == ref_oh.n_categories.tolist()
+        assert torch.equal(oh(x).cpu(), ref_oh(rows))
+        assert torch.equal(ref_oh(x).cpu(), ref_oh(rows))  # a CPU encoder takes any input
+        bp = BitPlaneEncoder(4)(x)
+        assert torch.equal(bp.cpu(), ref_bp)
+        if isinstance(x, torch.Tensor):
+            assert bp.device == x.device  # no buffers: encoded where the data is
+        assert torch.equal(hv(x).cpu(), ref_hv)
+        assert torch.equal(HypervectorEncoder(3, dim=64, n_bits=4, bind_position=True).to(device)(x).cpu(), ref_hv)
+    # built on the device (work still queued) rather than moved there
+    for _ in range(3):
+        big = torch.randint(0, 3, (4096, 8), device=device)
+        assert torch.equal(ref_oh.fit(big)(big).cpu(), ref_oh(big.cpu()))
+        assert torch.equal(hv(big).cpu(), hv(big.cpu()))
+
+
+def test_regression_dataset_keeps_device_targets(device):
+    """Issue #38: regression targets already on the device went through NumPy."""
+    ds = BooleanTensorDataset(
+        torch.zeros(2, 2, device=device), torch.tensor([1.5, 2.0], device=device), regression=True
+    )
+    assert ds.y.dtype == torch.float32 and ds.y.device == ds.x.device
+    assert ds.y.tolist() == [1.5, 2.0]
+    assert BooleanTensorDataset([[1, 0]], [0.5], regression=True).y.tolist() == [0.5]

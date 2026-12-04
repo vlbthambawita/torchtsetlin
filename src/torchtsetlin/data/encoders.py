@@ -15,7 +15,7 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as TF
 
-from ..utils import as_float_tensor
+from ..utils import as_float_tensor, as_long_tensor
 
 __all__ = [
     "BooleanEncoder",
@@ -218,12 +218,12 @@ class OneHotEncoder(BooleanEncoder):
         )
 
     def fit(self, x, y=None) -> OneHotEncoder:
-        x = torch.as_tensor(np.asarray(x)).long().to(self.device)
+        x = as_long_tensor(x, device=self.device)
         self.n_categories = x.max(dim=0).values + 1
         return self
 
     def forward(self, x) -> Tensor:
-        x = torch.as_tensor(np.asarray(x)).long().to(self.device)
+        x = as_long_tensor(x, device=self.device)
         if self.n_categories.numel() == 0:
             raise RuntimeError("OneHotEncoder must be fitted first")
         outs = [TF.one_hot(x[:, i].clamp(0, int(n) - 1), int(n)).bool() for i, n in enumerate(self.n_categories)]
@@ -246,6 +246,7 @@ class BitPlaneEncoder(BooleanEncoder):
     most significant bit first.
 
     Values must lie in ``[0, 2**n_bits)``: higher bits are dropped. Float inputs are rounded.
+    A tensor is encoded on its own device; arrays and lists on the CPU.
 
     * 2-D input ``(N, F)`` is tabular and becomes ``(N, F*n_bits)`` (``channel_dim`` is
       ignored).
@@ -267,7 +268,8 @@ class BitPlaneEncoder(BooleanEncoder):
         self.channel_dim = int(channel_dim)
 
     def forward(self, x) -> Tensor:
-        x = torch.as_tensor(np.asarray(x)).to(self.device)
+        if not isinstance(x, Tensor):  # no buffers: tensors stay on their device (issue #38)
+            x = torch.as_tensor(np.asarray(x))
         if x.is_floating_point():
             x = x.round()
         x = x.long()
@@ -388,7 +390,7 @@ class HypervectorEncoder(BooleanEncoder):
         self.bind_position = bool(bind_position)
 
     def forward(self, tokens) -> Tensor:
-        tokens = torch.as_tensor(np.asarray(tokens)).long().to(self.device)
+        tokens = as_long_tensor(tokens, device=self.device)
         if tokens.dim() == 1:
             tokens = tokens.unsqueeze(0)
         N, L = tokens.shape

@@ -10,7 +10,7 @@ import torch
 from torch import Tensor
 from torch.utils.data import Dataset, TensorDataset
 
-from ..utils import as_bool_tensor, as_long_tensor
+from ..utils import as_bool_tensor, as_float_tensor, as_long_tensor
 
 __all__ = [
     "BooleanTensorDataset",
@@ -40,7 +40,7 @@ class BooleanTensorDataset(TensorDataset):
     def __init__(self, x, y, device=None, regression: bool = False) -> None:
         xb = as_bool_tensor(x, device=torch.device(device) if device else None)
         if regression:
-            yt = torch.as_tensor(np.asarray(y), dtype=torch.float32, device=xb.device)
+            yt = as_float_tensor(y, device=xb.device)
         else:
             yt = as_long_tensor(y, device=xb.device)
         super().__init__(xb, yt)

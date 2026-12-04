@@ -36,6 +36,25 @@ the clause-dropout mask, so with `drop_granularity="epoch"` the next update afte
 CPU/CUDA move failed with a device mismatch. Both masks now move with the model, keeping the
 epoch's sampled pattern.
 
+**Fix: integer encoders and regression datasets accept CUDA tensors** (issue #38).
+`OneHotEncoder.fit`/`forward`, `BitPlaneEncoder`, `HypervectorEncoder` and
+`BooleanTensorDataset(..., regression=True)` passed every input through NumPy and raised
+`TypeError` for CUDA tensors. Tensors are now used directly (moved with the same safe copy as
+the other encoders). `BitPlaneEncoder` has no buffers and encodes a tensor on its own device.
+
+**Fix: regression checkpoints keep the target range** (issue #39). A range inferred from the
+first batch (`y_range=None`) was not in the `state_dict`, so a loaded model could not predict
+and resumed training on a newly inferred scale. `RegressionTsetlinMachine` (and its conv
+variants) now save the range as module extra state (`_extra_state`, exact floats,
+`weights_only` loads work). Older checkpoints still load, also with `strict=True`, and keep the
+model's current range, as does a checkpoint saved before any update.
+
+**Fix: `load_state_dict` rejects checkpoints of another shape** (issue #40). Mismatching buffers
+were resized to the checkpoint while `n_features`, clause and class counts stayed, so the load
+reported success and the next forward call failed. Such checkpoints now raise PyTorch's
+`size mismatch` error. Lazy models (`n_features=None`) are still materialised from a checkpoint
+with the same clause count.
+
 ## 0.8.5 (2026-12-03)
 
 Same changes as 0.8.4, which was tagged but never published (its test run failed on the CI

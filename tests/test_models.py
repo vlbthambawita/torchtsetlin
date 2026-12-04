@@ -731,3 +731,97 @@ def test_epoch_dropout_masks_follow_the_model_across_devices(kw):
         # updates of an epoch-dropout model must not resample: the masks are still the epoch's
         if clause is not None:
             assert torch.equal(m._clause_active.cpu(), clause)
+
+
+def test_regression_checkpoint_keeps_the_inferred_range(device):
+    """Issue #39: the inferred target range was not part of the state dict."""
+    import warnings
+
+    x = torch.tensor([[0, 1], [1, 0]], device=device)
+    a = tt.RegressionTsetlinMachine(2, 4, T=2).to(device)
+    with pytest.warns(UserWarning, match="Inferring target range"):
+        a.update(x, torch.tensor([10.0, 20.0], device=device))
+    b = tt.RegressionTsetlinMachine(2, 4, T=2).to(device)
+    b.load_state_dict(a.state_dict())
+    assert (b.y_min, b.y_max) == (10.0, 20.0)
+    assert torch.equal(b.eval().predict(x), a.eval().predict(x))
+    # training continues on the same scale: no re-inference, identical state afterwards
+    a.train(), b.train()
+    y2 = torch.tensor([0.0, 100.0], device=device)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        torch.manual_seed(1)
+        a.update(x, y2)
+        torch.manual_seed(1)
+        b.update(x, y2)
+    assert (b.y_min, b.y_max) == (10.0, 20.0)
+    assert torch.equal(a.ta_state, b.ta_state)
+    # through torch.save / torch.load(weights_only=True)
+    buf = io.BytesIO()
+    torch.save(a.state_dict(), buf)
+    buf.seek(0)
+    c = tt.RegressionTsetlinMachine(2, 4, T=2)
+    c.load_state_dict(torch.load(buf, weights_only=True))
+    assert (c.y_min, c.y_max) == (10.0, 20.0)
+
+
+def test_conv_regression_checkpoint_keeps_the_range():
+    x = torch.randint(0, 2, (4, 1, 6, 6))
+    a = tt.ConvRegressionTsetlinMachine(6, T=3, patch_size=3, input_shape=(1, 6, 6))
+    with pytest.warns(UserWarning):
+        a.update(x, torch.tensor([0.5, 1.0, 2.0, 3.5]))
+    b = tt.ConvRegressionTsetlinMachine(6, T=3, patch_size=3, input_shape=(1, 6, 6))
+    b.load_state_dict(a.state_dict())
+    assert (b.y_min, b.y_max) == (0.5, 3.5)
+    assert torch.equal(b.eval().predict(x), a.eval().predict(x))
+
+
+def test_regression_range_loading_is_backward_compatible():
+    x = torch.tensor([[0, 1], [1, 0]])
+    a = tt.RegressionTsetlinMachine(2, 4, T=2, y_range=(0.0, 1.0))
+    a.update(x, torch.tensor([0.0, 1.0]))
+    old = {k: v for k, v in a.state_dict().items() if not k.endswith("_extra_state")}  # pre-fix format
+    b = tt.RegressionTsetlinMachine(2, 4, T=2, y_range=(-1.0, 5.0))
+    assert b.load_state_dict(old, strict=True).missing_keys == []
+    assert (b.y_min, b.y_max) == (-1.0, 5.0)  # an old checkpoint keeps the model's range
+    # a checkpoint saved before any update (unknown range) does not clear a constructor range
+    lazy = tt.RegressionTsetlinMachine(2, 4, T=2).state_dict()
+    c = tt.RegressionTsetlinMachine(2, 4, T=2, y_range=(2.0, 3.0))
+    c.load_state_dict(lazy)
+    assert (c.y_min, c.y_max) == (2.0, 3.0)
+    # a strict load still reports keys that are really missing
+    with pytest.raises(RuntimeError, match="weights"):
+        c.load_state_dict({k: v for k, v in old.items() if k != "weights"}, strict=True)
+
+
+@pytest.mark.parametrize(
+    "src_args, dst_args",
+    [
+        ((3, 2, 4), (2, 2, 4)),  # features (the issue's case)
+        ((2, 2, 6), (2, 2, 4)),  # clauses per class
+        ((2, 3, 4), (2, 2, 4)),  # classes
+        ((2, 2, 6), (None, 2, 4)),  # lazy model, different clause count
+    ],
+)
+def test_load_state_dict_rejects_other_shapes(src_args, dst_args):
+    """Issue #40: mismatching buffers were resized to the checkpoint, leaving stale metadata."""
+    a = tt.TsetlinMachine(*src_args, T=2)
+    if a.n_features is None:
+        a.update(torch.ones(2, 2), torch.zeros(2, dtype=torch.long))
+    b = tt.TsetlinMachine(*dst_args, T=2)
+    before = (b.n_features, tuple(b.ta_state.shape))
+    for strict in (True, False):
+        with pytest.raises(RuntimeError, match="size mismatch"):
+            b.load_state_dict(a.state_dict(), strict=strict)
+    assert (b.n_features, tuple(b.ta_state.shape)) == before
+    if b.n_features is not None:
+        b.eval()(torch.ones(1, b.n_features))  # still a working model
+
+
+def test_load_state_dict_still_materialises_lazy_models():
+    a = tt.TsetlinMachine(3, 2, 4, T=2)
+    a.update(torch.ones(2, 3), torch.zeros(2, dtype=torch.long))
+    b = tt.TsetlinMachine(None, 2, 4, T=2)
+    b.load_state_dict(a.state_dict())
+    assert b.n_features == 3 and torch.equal(b.ta_state, a.ta_state)
+    assert torch.equal(b.eval()(torch.ones(1, 3)), a.eval()(torch.ones(1, 3)))
