@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**New: benchmark datasets that download on first use** (issue #54). `torchtsetlin.data` now
+loads the 15 benchmarks of TM-MCAF (arXiv 2612.01468) like torchvision datasets: the first
+use with `download=True` fetches the original files (SHA-256 checked) into
+`root/<Name>/raw/` and writes a processed cache; later uses read the cache. `root` defaults
+to `$TORCHTSETLIN_DATA` or `./data`. New classes: `HIGGS`, `Electricity`, `MagicTelescope`,
+`PhishingWebsites` (OpenML), `BayesianNetworkDataset` (bnlearn `pigs` / `hailfinder`
+networks, forward-sampled locally, with `markov_blanket()`), `IMDB` and `Reuters` (the Keras
+word-index files, with Keras's `load_data` rules) and `BooleanImageDataset` (MNIST,
+Fashion-MNIST and KMNIST through torchvision, thresholded at 75). Each uses the paper's
+Booleanization by default and fits it on the training split only. Also new:
+`QuantileOneHotEncoder` (the bins of scikit-learn's quantile `KBinsDiscretizer`, one-hot,
+with categorical columns), `stratified_split` and `random_oversample`. No new dependency;
+the image datasets need the `vision` extra. Guide: *Guides → Benchmark datasets*; example:
+`examples/tm_mcaf_datasets.py`.
+
 ## 0.8.6 (2026-12-04)
 
 **Fix: large `Conv3d*` models stay on the fused CUDA path** (issue #17). The patch block of

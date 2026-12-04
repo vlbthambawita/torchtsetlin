@@ -22,6 +22,7 @@ __all__ = [
     "Binarizer",
     "ThermometerEncoder",
     "OneHotEncoder",
+    "QuantileOneHotEncoder",
     "BitPlaneEncoder",
     "AdaptiveThresholdEncoder",
     "ColorThermometerEncoder",
@@ -239,6 +240,137 @@ class OneHotEncoder(BooleanEncoder):
                 cat = categories[i][k] if categories is not None else str(k)
                 out.append(f"{names[i]}={cat}")
         return out
+
+
+class QuantileOneHotEncoder(BooleanEncoder):
+    """Equal-frequency bins, one-hot encoded: each numeric column becomes one Boolean per
+    bin (exactly one is true), each categorical column one Boolean per category.
+
+    The bins are those of scikit-learn's ``KBinsDiscretizer(n_bins, strategy="quantile")``
+    with linear quantiles: :meth:`fit` computes the edges at the training quantiles
+    ``k / n_bins`` (``k = 0..n_bins``), drops edges closer than ``1e-8`` to the previous one
+    (so a column with few distinct values gets fewer bins), and a value ``v`` falls into bin
+    ``#{inner edges <= v}``. Values outside the training range go to the first or last bin.
+
+    Args:
+        n_bins: bins per numeric column.
+        categorical: Boolean mask (or column indices) of the columns that hold integer
+            category codes; they are one-hot encoded without binning.
+        n_categories: categories per categorical column (in column order); by default
+            ``max + 1`` of the training codes.
+
+    Input: ``(N, F)`` floats (categorical columns as codes, no ``NaN``).
+    Output: ``(N, sum of bins per column)`` Boolean.
+    """
+
+    edges: Tensor
+    n_out: Tensor
+    categorical: Tensor
+
+    def __init__(
+        self,
+        n_bins: int = 10,
+        categorical: Optional[Union[Sequence[bool], Sequence[int], Tensor]] = None,
+        n_categories: Optional[Sequence[int]] = None,
+    ) -> None:
+        super().__init__()
+        if n_bins < 2:
+            raise ValueError("n_bins must be at least 2")
+        self.n_bins = int(n_bins)
+        self._categorical_arg = categorical
+        self._n_categories_arg = list(n_categories) if n_categories is not None else None
+        self.register_buffer("edges", torch.empty(0, self.n_bins - 1))
+        self.register_buffer("n_out", torch.empty(0, dtype=torch.long))
+        self.register_buffer("categorical", torch.empty(0, dtype=torch.bool))
+
+    @property
+    def is_fitted(self) -> bool:
+        return self.n_out.numel() > 0
+
+    def _categorical_mask(self, n_features: int) -> Tensor:
+        arg = self._categorical_arg
+        mask = torch.zeros(n_features, dtype=torch.bool)
+        if arg is None:
+            return mask
+        a = torch.as_tensor(arg)
+        if a.dtype == torch.bool:
+            if a.numel() != n_features:
+                raise ValueError(f"categorical mask has {a.numel()} entries for {n_features} columns")
+            return a.clone()
+        mask[a.long()] = True
+        return mask
+
+    def fit(self, x, y=None) -> QuantileOneHotEncoder:
+        x = self._as_float(x)
+        if x.dim() != 2:
+            raise ValueError("QuantileOneHotEncoder expects (N, F) input")
+        if torch.isnan(x).any():
+            raise ValueError("QuantileOneHotEncoder does not accept NaN (drop or impute missing values first)")
+        n, f = x.shape
+        cat = self._categorical_mask(f).to(x.device)
+        q = torch.linspace(0, 1, self.n_bins + 1, device=x.device, dtype=torch.float64)
+        edges = torch.full((f, self.n_bins - 1), float("inf"), device=x.device)
+        n_out = torch.empty(f, dtype=torch.long, device=x.device)
+        cats = iter(self._n_categories_arg) if self._n_categories_arg is not None else None
+        for j in range(f):
+            if cat[j]:
+                n_out[j] = int(next(cats)) if cats is not None else int(x[:, j].max().item()) + 1
+                continue
+            e = torch.quantile(x[:, j].double(), q)
+            keep = torch.ones_like(e, dtype=torch.bool)
+            keep[1:] = torch.diff(e) > 1e-8
+            e = e[keep][1:-1]  # inner edges
+            edges[j, : e.numel()] = e.float()
+            n_out[j] = e.numel() + 1
+        self.edges, self.n_out, self.categorical = edges, n_out, cat
+        return self
+
+    def bins(self, x) -> Tensor:
+        """Bin (or category) index of every value, ``(N, F)`` long."""
+        if not self.is_fitted:
+            raise RuntimeError("QuantileOneHotEncoder must be fitted first (call .fit(x)).")
+        x = self._as_float(x)
+        b = (x.unsqueeze(2) >= self.edges.unsqueeze(0)).sum(dim=2)
+        codes = x.round().long().clamp(min=0)
+        codes = torch.minimum(codes, (self.n_out - 1).unsqueeze(0))
+        return torch.where(self.categorical.unsqueeze(0), codes, b)
+
+    def forward(self, x) -> Tensor:
+        b = self.bins(x)
+        offsets = torch.cumsum(self.n_out, 0) - self.n_out
+        out = torch.zeros(b.shape[0], int(self.n_out.sum()), dtype=torch.bool, device=b.device)
+        out.scatter_(1, b + offsets.unsqueeze(0), True)
+        return out
+
+    def output_size(self, n_inputs: int) -> int:
+        return int(self.n_out.sum())
+
+    def feature_groups(self) -> Tensor:
+        """Input column of every output bit, ``(output_size,)`` long."""
+        return torch.repeat_interleave(torch.arange(self.n_out.numel(), device=self.n_out.device), self.n_out)
+
+    def feature_names(self, names: Sequence[str], categories: Optional[Sequence[Optional[Sequence[str]]]] = None) -> List[str]:
+        """Names of the Boolean outputs: ``"age in [30, 41)"`` for bins, ``"day=Mon"`` for
+        categories (``categories[j]`` names the codes of column ``j``)."""
+        out = []
+        for j, name in enumerate(names):
+            k = int(self.n_out[j])
+            if bool(self.categorical[j]):
+                labels = categories[j] if categories is not None and categories[j] is not None else None
+                out.extend(f"{name}={labels[c] if labels is not None else c}" for c in range(k))
+                continue
+            e = [float(v) for v in self.edges[j, : k - 1]]
+            bounds = [-float("inf")] + e + [float("inf")]
+            out.extend(f"{name} in [{bounds[c]:.4g}, {bounds[c + 1]:.4g})" for c in range(k))
+        return out
+
+    def _load_from_state_dict(self, state_dict, prefix, *args, **kwargs):
+        # a fitted encoder may be loaded into a fresh one: take the checkpoint's shapes
+        for name in ("edges", "n_out", "categorical"):
+            t = state_dict.get(prefix + name)
+            if t is not None and getattr(self, name).shape != t.shape:
+                setattr(self, name, torch.empty_like(t, device=getattr(self, name).device))
+        super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
 
 
 class BitPlaneEncoder(BooleanEncoder):

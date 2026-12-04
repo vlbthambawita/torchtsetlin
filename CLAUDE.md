@@ -237,6 +237,15 @@ do not reuse them after the call.
   examples bit for bit against a per-example port of Tsetlin.jl (`tests/fuzzy_reference.py`)
   through two seams, `model._uniform` and `_commit(acc, forget_uniform=)`; the test uses
   powers of two for `T` and `s` so float32 and float64 agree on every draw.
+- **Benchmark datasets download once** (`data/benchmarks.py`, issue #54). Every raw file has a
+  pinned SHA-256 (`resources`, `NETWORKS`); a changed upstream file must fail loudly, never be
+  re-pinned silently. The parsed data is cached in `root/<Name>/processed/*_v1.pt` and loaded with
+  `weights_only=True`: bump the `_v1` suffix whenever the processed format or the processing
+  changes, or old caches keep serving the old result. The Keras `.npz` files need
+  `allow_pickle=True`, so they are opened only in `_build`, after `_fetch` verified the checksum.
+  Encoders are fitted on the training split, also for `train=False`. Tests serve fake files over
+  `file://` URLs (`base_url`, `NETWORKS`) and never touch the network
+  (`TORCHTSETLIN_NETWORK_TESTS=1` runs the real downloads).
 - Optional dependencies are import-guarded: `viz` needs matplotlib, `data.load_*_boolean` needs torchvision,
   some examples need scikit-learn.
 

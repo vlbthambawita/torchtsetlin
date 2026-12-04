@@ -1,5 +1,17 @@
 """Data preparation: Booleanization encoders and datasets."""
 
+from .benchmarks import (
+    HIGGS,
+    IMDB,
+    BayesianNetworkDataset,
+    BooleanImageDataset,
+    Electricity,
+    MagicTelescope,
+    PhishingWebsites,
+    Reuters,
+    random_oversample,
+    stratified_split,
+)
 from .datasets import (
     SCENE_CLASSES,
     BooleanTensorDataset,
@@ -30,12 +42,24 @@ from .encoders import (
     HypervectorEncoder,
     OneHotEncoder,
     PyramidEncoder,
+    QuantileOneHotEncoder,
     ThermometerEncoder,
     thermometer_thresholds,
 )
 from .graphs import GraphBatch, SymbolTable
 
 __all__ = [
+    "HIGGS",
+    "IMDB",
+    "BayesianNetworkDataset",
+    "BooleanImageDataset",
+    "Electricity",
+    "MagicTelescope",
+    "PhishingWebsites",
+    "Reuters",
+    "random_oversample",
+    "stratified_split",
+    "QuantileOneHotEncoder",
     "SCENE_CLASSES",
     "BooleanTensorDataset",
     "TransformDataset",

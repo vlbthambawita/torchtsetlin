@@ -1,0 +1,349 @@
+"""Benchmark datasets that download on first use (issue #54).
+
+Every test serves tiny fake files from a temporary directory through ``file://`` URLs, so
+the real download code runs but CI never touches the network. Set
+``TORCHTSETLIN_NETWORK_TESTS=1`` to also run the real downloads at the end.
+"""
+
+import gzip
+import hashlib
+import json
+import os
+import warnings
+
+import numpy as np
+import pytest
+import torch
+
+import torchtsetlin as tt
+from torchtsetlin.data import benchmarks as B
+from torchtsetlin.data._arff import read_arff
+from torchtsetlin.data._bif import parse_bif
+from torchtsetlin.data._download import download_url
+from torchtsetlin.data.encoders import QuantileOneHotEncoder
+
+
+def _sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------------- download helper
+def test_download_url_checks_the_checksum_and_leaves_nothing_behind(tmp_path):
+    src = tmp_path / "src.bin"
+    src.write_bytes(b"hello")
+    dst = tmp_path / "out" / "file.bin"
+    with pytest.raises(RuntimeError, match="Checksum mismatch"):
+        download_url(src.as_uri(), dst, "0" * 64)
+    assert not dst.exists() and list(dst.parent.iterdir()) == []
+    assert download_url(src.as_uri(), dst, _sha(src)).read_bytes() == b"hello"
+
+
+# ---------------------------------------------------------------------- ARFF + OpenML
+ARFF = """% comment
+@relation fake
+@attribute 'num a' numeric
+@attribute size: real
+@attribute colour {red, 'dark blue', green}
+@attribute class {no,yes}
+@data
+"""
+
+
+def _fake_arff(path, n=60, missing_row=True):
+    g = np.random.default_rng(0)
+    rows = []
+    for i in range(n):
+        colour = ["red", "'dark blue'", "green"][i % 3]
+        rows.append(f"{g.normal():.4f},{i},{colour},{'yes' if i % 4 == 0 else 'no'}")
+    if missing_row:
+        rows.append("?,1,red,no")
+    path.write_text(ARFF + "\n".join(rows) + "\n")
+
+
+def test_read_arff_handles_quotes_nominals_and_missing_values(tmp_path):
+    p = tmp_path / "f.arff"
+    _fake_arff(p, n=6)
+    a = read_arff(p)
+    assert a.names == ["num a", "size:", "colour", "class"]
+    assert a.nominal[2] == ["red", "dark blue", "green"] and a.nominal[0] is None
+    assert a.values.shape == (7, 4) and a.values[1, 2] == 1.0 and np.isnan(a.values[-1, 0])
+
+
+class _FakeOpenML(B._OpenMLDataset):
+    folder = "FakeOpenML"
+    file_id, filename = 7, "fake.arff"
+    target = "class"
+    drop = ("size:",)
+
+
+@pytest.fixture
+def fake_openml(tmp_path, monkeypatch):
+    server = tmp_path / "server"
+    (server / "7").mkdir(parents=True)
+    _fake_arff(server / "7" / "fake.arff")
+    monkeypatch.setattr(_FakeOpenML, "base_url", server.as_uri() + "/")
+    monkeypatch.setattr(_FakeOpenML, "sha256", _sha(server / "7" / "fake.arff"))
+    return tmp_path / "root"
+
+
+def test_openml_dataset_downloads_once_then_reads_the_cache(fake_openml, monkeypatch):
+    root = fake_openml
+    with pytest.raises(RuntimeError, match="download=True"):
+        _FakeOpenML(root)
+    tr = _FakeOpenML(root, download=True)
+    assert (root / "FakeOpenML" / "raw" / "fake.arff").exists()
+    assert (root / "FakeOpenML" / "processed" / "table_v1.pt").exists()
+
+    def no_network(*a, **k):
+        raise AssertionError("downloaded again")
+
+    monkeypatch.setattr(B, "download_url", no_network)
+    te = _FakeOpenML(root, train=False, download=True)
+    # the missing-value row is dropped, the target and the dropped column are not features
+    assert len(tr) + len(te) == 60 and tr.columns == ["num a", "colour"]
+    assert tr.classes == ["no", "yes"] and tr.categories[1] == ["red", "dark blue", "green"]
+    # one bit per bin of "num a" and one per colour; exactly one bit per column is set
+    assert tr.x.dtype == torch.bool and (tr.x.sum(dim=1) == 2).all()
+    assert tr.feature_names[-3:] == ["colour=red", "colour=dark blue", "colour=green"]
+    assert tr.feature_groups.tolist().count(1) == 3
+    # the test split reuses the training thresholds
+    assert torch.equal(te.encoder.edges, tr.encoder.edges)
+    raw = _FakeOpenML(root, booleanize=False)
+    assert raw.x.dtype == torch.float32 and raw.x.shape == (len(tr), 2)
+
+
+def test_openml_dataset_rejects_a_corrupted_raw_file(fake_openml):
+    root = fake_openml
+    raw = root / "FakeOpenML" / "raw"
+    raw.mkdir(parents=True)
+    (raw / "fake.arff").write_text("tampered")
+    with pytest.raises(RuntimeError, match="corrupted"):
+        _FakeOpenML(root)
+    _FakeOpenML(root, download=True)  # download=True replaces it
+    assert "tampered" not in (raw / "fake.arff").read_text()
+
+
+def test_oversampling_balances_only_the_training_split(fake_openml):
+    tr = _FakeOpenML(fake_openml, download=True, oversample=True)
+    te = _FakeOpenML(fake_openml, train=False, oversample=True)
+    counts = torch.bincount(tr.targets)
+    assert counts[0] == counts[1]
+    assert torch.bincount(te.targets).tolist() != [len(te) // 2] * 2
+
+
+# ---------------------------------------------------------------------- splits, encoder
+def test_stratified_split_is_seeded_and_stratified():
+    y = torch.arange(10) % 2
+    tr, te = tt.data.stratified_split(y, 0.2, seed=0)
+    assert tr.tolist() == [0, 1, 2, 3, 4, 5, 6, 9] and te.tolist() == [7, 8]  # pinned
+    y = torch.tensor([0] * 70 + [1] * 30)
+    tr, te = tt.data.stratified_split(y, 0.2, seed=3)
+    assert torch.bincount(y[te]).tolist() == [14, 6]
+    assert set(tr.tolist()).isdisjoint(te.tolist()) and len(tr) + len(te) == 100
+
+
+def test_random_oversample_tops_up_every_class():
+    y = torch.tensor([0] * 8 + [1] * 2 + [2] * 5)
+    idx = tt.data.random_oversample(torch.arange(15), y, seed=0)
+    assert torch.bincount(y[idx]).tolist() == [8, 8, 8]
+    assert idx[:15].tolist() == list(range(15))
+
+
+def test_quantile_one_hot_matches_sklearn_bins():
+    sk = pytest.importorskip("sklearn.preprocessing")
+    rng = np.random.default_rng(0)
+    x = np.c_[rng.normal(size=500), rng.integers(0, 3, 500), rng.exponential(size=500),
+              rng.integers(0, 30, 500)].astype(np.float32)
+    test = (rng.normal(size=(200, 4)) * 5).astype(np.float32)
+    kw = {"quantile_method": "linear"} if "quantile_method" in sk.KBinsDiscretizer().get_params() else {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # "bins whose width are too small are removed"
+        ref = sk.KBinsDiscretizer(10, encode="ordinal", strategy="quantile", subsample=None, **kw).fit(x)
+    enc = QuantileOneHotEncoder(10).fit(x)
+    assert (enc.bins(x).numpy() == ref.transform(x)).all()
+    assert (enc.bins(test).numpy() == ref.transform(test)).all()
+    assert enc.n_out.tolist() == [len(e) - 1 for e in ref.bin_edges_]
+
+
+def test_quantile_one_hot_categorical_columns_names_and_reload():
+    x = torch.tensor([[0.1, 0], [0.5, 2], [0.9, 1], [0.3, 1]])
+    enc = QuantileOneHotEncoder(2, categorical=[False, True], n_categories=[4]).fit(x)
+    out = enc(x)
+    assert out.shape == (4, 2 + 4) and (out.sum(dim=1) == 2).all()
+    assert enc.feature_names(["v", "c"], [None, ["a", "b", "c", "d"]])[2:] == ["c=a", "c=b", "c=c", "c=d"]
+    assert enc.feature_groups().tolist() == [0, 0, 1, 1, 1, 1]
+    fresh = QuantileOneHotEncoder(2)
+    fresh.load_state_dict(enc.state_dict())
+    assert torch.equal(fresh(x), out)
+    with pytest.raises(ValueError, match="NaN"):
+        QuantileOneHotEncoder(2).fit(torch.tensor([[float("nan")], [1.0]]))
+
+
+# ---------------------------------------------------------------------- Bayesian networks
+TOY_BIF = """network unknown {
+}
+variable A {
+  type discrete [ 2 ] { a0, a1 };
+}
+variable B {
+  type discrete [ 3 ] { b0, b1, b2 };
+}
+variable C {
+  type discrete [ 2 ] { no, yes };
+}
+variable D {
+  type discrete [ 2 ] { d0, d1 };
+}
+probability ( A ) {
+  table 0.3, 0.7;
+}
+probability ( B ) {
+  table 0.2, 0.5, 0.3;
+}
+probability ( C | A, B ) {
+  (a0, b0) 0.9, 0.1;
+  (a1, b0) 0.2, 0.8;
+  (a0, b1) 0.5, 0.5;
+  (a1, b1) 0.1, 0.9;
+  (a0, b2) 0.6, 0.4;
+  (a1, b2) 0.3, 0.7;
+}
+probability ( D | C ) {
+  (no) 1.0, 0.0;
+  (yes) 0.25, 0.75;
+}
+"""
+
+
+def test_bif_forward_sampling_matches_the_exact_marginal():
+    net = parse_bif(TOY_BIF)
+    assert net.markov_blanket("A") == ["B", "C"] and net.markov_blanket("C") == ["A", "B", "D"]
+    s = net.sample(200_000, generator=torch.Generator().manual_seed(0)).long()
+    pa, pb = torch.tensor([0.3, 0.7]), torch.tensor([0.2, 0.5, 0.3])
+    p_yes = sum(pa[a] * pb[b] * net.cpts["C"][a * 3 + b, 1] for a in range(2) for b in range(3))
+    assert abs(s[:, 2].float().mean() - p_yes) < 0.005
+    assert abs(s[:, 3].float().mean() - 0.75 * p_yes) < 0.005
+
+
+@pytest.fixture
+def toy_network(tmp_path, monkeypatch):
+    gz = tmp_path / "server" / "toy.bif.gz"
+    gz.parent.mkdir()
+    gz.write_bytes(gzip.compress(TOY_BIF.encode()))
+    monkeypatch.setitem(B.BayesianNetworkDataset.NETWORKS, "toy", (gz.as_uri(), _sha(gz)))
+    return tmp_path / "root"
+
+
+def test_bayesian_network_dataset_samples_once_and_one_hot_encodes(toy_network):
+    d = tt.data.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=500)
+    te = tt.data.BayesianNetworkDataset("toy", "C", toy_network, train=False, n_samples=500)
+    assert len(d) + len(te) == 500 and d.classes == ["no", "yes"]
+    assert d.columns == ["A", "B", "D"] and d.x.shape == (len(d), 2 + 3 + 2)
+    assert (d.x.sum(dim=1) == 3).all()
+    assert d.markov_blanket() == ["A", "B", "D"]
+    again = tt.data.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500)
+    assert torch.equal(again.x, d.x)  # the samples are cached per (n_samples, seed)
+    other = tt.data.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500, sample_seed=1)
+    assert not torch.equal(other.x, d.x)
+    with pytest.raises(ValueError, match="not a node"):
+        tt.data.BayesianNetworkDataset("toy", "Z", toy_network, n_samples=500)
+    with pytest.raises(ValueError, match="network must be one of"):
+        tt.data.BayesianNetworkDataset("nope", "C", toy_network)
+
+
+# ---------------------------------------------------------------------- Keras text
+def _keras_reference(xs, num_words):
+    """keras.datasets ``load_data`` after the shuffle: start token, +3 offset, OOV cut."""
+    return [[1] + [w + 3 if w + 3 < num_words else 2 for w in x] for x in xs]
+
+
+def _object_array(seqs):
+    out = np.empty(len(seqs), dtype=object)
+    out[:] = [list(s) for s in seqs]
+    return out
+
+
+@pytest.fixture
+def fake_keras(tmp_path, monkeypatch):
+    server = tmp_path / "server"
+    server.mkdir()
+    g = np.random.default_rng(0)
+    docs = [list(g.integers(1, 12, size=g.integers(1, 6))) for _ in range(40)]
+    np.savez(server / "imdb.npz", x_train=_object_array(docs[:20]), y_train=np.arange(20) % 2,
+             x_test=_object_array(docs[20:]), y_test=np.arange(20) % 2)
+    labels = np.array([0] * 4 + [1] * 15 + [2] * 9 + [3] * 12)
+    np.savez(server / "reuters.npz", x=_object_array(docs), y=labels)
+    words = {f"w{r}": r for r in range(1, 12)}
+    for name in ("imdb_word_index.json", "reuters_word_index.json"):
+        (server / name).write_text(json.dumps(words))
+    for cls, npz, index in ((tt.data.IMDB, "imdb.npz", "imdb_word_index.json"),
+                            (tt.data.Reuters, "reuters.npz", "reuters_word_index.json")):
+        monkeypatch.setattr(cls, "base_url", server.as_uri() + "/")
+        monkeypatch.setattr(cls, "npz_sha256", _sha(server / npz))
+        monkeypatch.setattr(cls, "index_sha256", _sha(server / index))
+    return tmp_path / "root", docs, labels
+
+
+def test_imdb_follows_the_keras_load_data_rules(fake_keras):
+    root, docs, _ = fake_keras
+    d = tt.data.IMDB(root, download=True, num_words=8)
+    perm = np.arange(20)
+    np.random.RandomState(113).shuffle(perm)  # Keras shuffles train with seed 113
+    ref = _keras_reference([docs[i] for i in perm], 8)
+    assert [d.sequence(i).tolist() for i in range(20)] == ref
+    assert d.targets.tolist() == (perm % 2).tolist()
+    for i, seq in enumerate(ref):
+        assert set(torch.nonzero(d.x[i]).flatten().tolist()) == set(seq)
+    assert d.feature_names[:6] == ["<pad>", "<start>", "<oov>", "<unused>", "w1", "w2"]
+    assert d.n_features == 8 and d.x.shape == (20, 8)
+    seqs = tt.data.IMDB(root, booleanize=False, num_words=8)
+    assert seqs.x is None and seqs[0][0].tolist() == ref[0]
+
+
+def test_reuters_keeps_the_most_frequent_training_topics(fake_keras):
+    root, docs, labels = fake_keras
+    perm = np.arange(40)
+    np.random.RandomState(113).shuffle(perm)
+    y = labels[perm]
+    top = sorted(sorted(range(4), key=lambda c: (-int((y[:32] == c).sum()), c))[:2])
+    d = tt.data.Reuters(root, download=True, top_classes=2, num_words=8)
+    te = tt.data.Reuters(root, train=False, top_classes=2, num_words=8)
+    assert d.topics == top and d.classes == [f"topic {t}" for t in top]
+    keep = [i for i in range(32) if y[i] in top]
+    assert d.targets.tolist() == [top.index(y[i]) for i in keep]
+    assert [d.sequence(k).tolist() for k in range(len(keep))] == _keras_reference([docs[perm[i]] for i in keep], 8)
+    assert len(te) == sum(1 for i in range(32, 40) if y[i] in top)
+    assert len(tt.data.Reuters(root, top_classes=None, num_words=8)) == 32
+
+
+# ---------------------------------------------------------------------- images (torchvision)
+def test_boolean_image_dataset_thresholds_and_paper_split(monkeypatch, tmp_path):
+    tvd = pytest.importorskip("torchvision.datasets")
+
+    class FakeMNIST:
+        def __init__(self, root, train, download):
+            n = 50 if train else 20
+            g = torch.Generator().manual_seed(int(train))
+            self.data = torch.randint(0, 256, (n, 4, 4), dtype=torch.uint8, generator=g)
+            self.targets = torch.arange(n) % 5
+            self.classes = [str(c) for c in range(5)]
+
+    monkeypatch.setattr(tvd, "MNIST", FakeMNIST)
+    d = tt.data.BooleanImageDataset("mnist", tmp_path)
+    assert d.x.shape == (50, 1, 4, 4) and torch.equal(d.x[:, 0], d.data > 75)
+    flat = tt.data.BooleanImageDataset("mnist", tmp_path, train=False, flatten=True, threshold=200)
+    assert flat.x.shape == (20, 16) and torch.equal(flat.x, flat.data.reshape(20, -1) > 200)
+    tr = tt.data.BooleanImageDataset("mnist", tmp_path, split="paper")
+    te = tt.data.BooleanImageDataset("mnist", tmp_path, split="paper", train=False)
+    assert len(tr) == 55 and len(te) == 15 and torch.bincount(te.targets).tolist() == [3] * 5
+    with pytest.raises(ValueError, match="name must be one of"):
+        tt.data.BooleanImageDataset("svhn", tmp_path)
+
+
+# ---------------------------------------------------------------------- real downloads (opt-in)
+@pytest.mark.skipif(os.environ.get("TORCHTSETLIN_NETWORK_TESTS") != "1",
+                    reason="set TORCHTSETLIN_NETWORK_TESTS=1 to download the real datasets")
+def test_real_downloads(tmp_path):
+    assert len(tt.data.PhishingWebsites(tmp_path, download=True)) == 8844
+    assert tt.data.BayesianNetworkDataset("hailfinder", "WindFieldMt", tmp_path, download=True).x.shape == (8000, 221)
+    assert len(tt.data.Reuters(tmp_path, download=True)) == 7627

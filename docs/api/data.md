@@ -4,6 +4,10 @@
 
 ::: torchtsetlin.data.encoders
 
+## Benchmark datasets
+
+::: torchtsetlin.data.benchmarks
+
 ## Graphs
 
 ::: torchtsetlin.data.graphs
