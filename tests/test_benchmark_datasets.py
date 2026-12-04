@@ -318,10 +318,11 @@ def test_reuters_keeps_the_most_frequent_training_topics(fake_keras):
 
 # ---------------------------------------------------------------------- images (torchvision)
 def _torchvision_datasets():
-    # A torchvision built for another torch raises RuntimeError on import, not ImportError.
+    # A torchvision built for another torch raises RuntimeError on import, not ImportError, and
+    # AttributeError on a second attempt (the half-imported module stays in sys.modules).
     try:
         from torchvision import datasets
-    except (ImportError, RuntimeError) as e:
+    except Exception as e:
         pytest.skip(f"torchvision unusable: {e}")
     return datasets
 

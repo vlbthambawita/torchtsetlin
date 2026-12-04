@@ -740,8 +740,9 @@ class BooleanImageDataset(_CachedDataset):
         self.name, self.train = key, bool(train)
         try:
             from torchvision import datasets as tvd
-        except (ImportError, RuntimeError) as e:  # pragma: no cover - optional dependency
-            # a torchvision built for another torch raises RuntimeError on import
+        except Exception as e:  # pragma: no cover - optional dependency
+            # a torchvision built for another torch raises RuntimeError on import, and
+            # AttributeError on a later attempt (the half-imported module stays in sys.modules)
             raise ImportError(
                 "BooleanImageDataset needs a working torchvision (pip install 'torchtsetlin[vision]', "
                 f"matching your torch build): {e}"
