@@ -238,7 +238,7 @@ do not reuse them after the call.
   through two seams, `model._uniform` and `_commit(acc, forget_uniform=)`; the test uses
   powers of two for `T` and `s` so float32 and float64 agree on every draw.
 - **`datasets/` holds the datasets, `data/` the operations on data** (since 0.9, user decision
-  2026-12-05). Generators (`datasets/synthetic.py`) and torchvision loaders
+  2026-12-04). Generators (`datasets/synthetic.py`) and torchvision loaders
   (`datasets/loaders.py`) moved out of `data/datasets.py`, which re-exports them at its bottom so
   `tt.data.make_noisy_xor` etc. keep working (`tests/test_package.py` pins that they are the same
   objects). The two packages import each other: `datasets/*` must import from the submodules

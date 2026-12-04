@@ -317,8 +317,17 @@ def test_reuters_keeps_the_most_frequent_training_topics(fake_keras):
 
 
 # ---------------------------------------------------------------------- images (torchvision)
+def _torchvision_datasets():
+    # A torchvision built for another torch raises RuntimeError on import, not ImportError.
+    try:
+        from torchvision import datasets
+    except (ImportError, RuntimeError) as e:
+        pytest.skip(f"torchvision unusable: {e}")
+    return datasets
+
+
 def test_boolean_image_dataset_thresholds_and_paper_split(monkeypatch, tmp_path):
-    tvd = pytest.importorskip("torchvision.datasets")
+    tvd = _torchvision_datasets()
 
     class FakeMNIST:
         def __init__(self, root, train, download):
@@ -388,7 +397,7 @@ def test_text_encoder_gets_padded_word_indices(fake_keras):
 
 
 def test_image_encoder_is_fitted_on_the_training_images(monkeypatch, tmp_path):
-    tvd = pytest.importorskip("torchvision.datasets")
+    tvd = _torchvision_datasets()
 
     class FakeMNIST:
         def __init__(self, root, train, download):
