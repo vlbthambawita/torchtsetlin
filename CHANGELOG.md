@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (2026-12-04)
+## 0.9.0 (2026-12-05)
 
 **New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to
 `torchtsetlin.data` for the operations on data (encoders, splits, wrappers, `GraphBatch`), as
