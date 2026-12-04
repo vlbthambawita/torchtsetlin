@@ -481,8 +481,7 @@ API changes, and every non-segmentation model behaves exactly as in 0.3.1.
   best-per-group ranking run as SQL in the browser over a SQLite catalog. The page also has a
   best-per-dataset leaderboard, dataset and paper tables, and a SQL console. The catalog's source
   of truth is `benchmarks/literature/papers/*.json`, rebuilt by
-  `benchmarks/literature/build_catalog.py`. The same data is served by a
-  [Hugging Face Space](https://huggingface.co/spaces/vlbthambawita/TsetlinMachines).
+  `benchmarks/literature/build_catalog.py`.
 - **Docs:** the changelog page renders again; it was missing the `pymdownx.snippets` extension.
   The site now uses the white paper's orange palette, with an automata-grid logo and favicon
   (`scripts/make_logo.py`). The concept figures are recoloured to match, and the current release

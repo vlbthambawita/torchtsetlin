@@ -201,8 +201,7 @@ and is empty when the paper's text did not say.
 
 The data is generated: `benchmarks/literature/papers/*.json` holds one record per paper (the source
 of truth), and `python benchmarks/literature/build_catalog.py` rebuilds the database. Edit the
-records, not the database. The same data is also served by a
-[Hugging Face Space](https://huggingface.co/spaces/vlbthambawita/TsetlinMachines).
+records, not the database.
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
 <script src="../javascripts/literature.js"></script>

@@ -263,7 +263,7 @@ previous file, so 0.3.0's JSON holds 0.2.0's numbers for every suite but conv3d.
 `benchmarks/literature/` is the literature catalog: `papers/*.json` (one hand-checked record per
 paper in `source_documents/papers/`) is the source of truth, and `build_catalog.py` regenerates
 `datasets.json`, `results.csv`, `README.md` and the SQLite database `docs/assets/literature/literature.db`
-(committed; a git-ignored copy goes to `space/`). Edit the records and re-run the script; never
+(committed). Edit the records and re-run the script; never
 hand-edit the generated files. The "best value" direction per metric comes from `_DIRECTION` in
 that script. Since 2026-11-05 the database also has the schema-v2 fields (task family,
 canonical metric, clause count + scope, T, s, ..., tables `task_details` and `vocab`): they come
@@ -277,10 +277,7 @@ build refuses to run while any sidecar is invalid); record errors found that way
 and status: `torchtsetlin_plans/plans/literature-db-v2.md`. `docs/literature.md` queries the database in the browser with sql.js
 (`docs/javascripts/literature.js`). Keep ranking queries on narrow columns and join the long
 text only for the drawn page: dragging `notes`/`config` through the window functions made every
-regroup about 3× slower. The same database also backs the Gradio app in `space/app.py`, deployed
-as the HF Space `vlbthambawita/TsetlinMachines`. That Space runs on ZeroGPU and cannot be moved
-to CPU on this account, so `app.py` keeps an unused `@spaces.GPU` placeholder or the Space fails
-at startup.
+regroup about 3× slower.
 
 Progress output: the driver exports `PYTHONUNBUFFERED=1` because it tees stdout into a log —
 without it Python block-buffers the pipe and a suite looks frozen for minutes. `bench_device.py`

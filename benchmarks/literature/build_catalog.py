@@ -6,7 +6,6 @@ Outputs: benchmarks/literature/datasets.json  (one entry per dataset, with every
          benchmarks/literature/README.md      (generated; do not hand-edit)
          docs/assets/literature/literature.db  (SQLite, queried in the browser by the docs page
                                                 docs/literature.md via sql.js)
-         benchmarks/literature/space/literature.db  (copy for the Hugging Face Space app)
 
 Run:  python benchmarks/literature/build_catalog.py
 """
@@ -14,7 +13,6 @@ Run:  python benchmarks/literature/build_catalog.py
 import csv
 import json
 import re
-import shutil
 import sqlite3
 import sys
 from collections import defaultdict
@@ -779,7 +777,6 @@ def main():
     write_results(papers, HERE / "results.csv")
     write_readme(papers, catalog, HERE / "README.md")
     write_sqlite(papers, catalog, DOCS_DB, sidecars)
-    shutil.copyfile(DOCS_DB, HERE / "space" / "literature.db")
     n = sum(len(p.get("results", [])) for p in papers)
     print(f"{len(papers)} papers, {len(catalog)} datasets, {n} results")
 
