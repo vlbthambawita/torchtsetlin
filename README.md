@@ -6,7 +6,7 @@ package, GPU-enabled and PyTorch-native.
 [![PyPI](https://img.shields.io/pypi/v/torchtsetlin)](https://pypi.org/project/torchtsetlin/)
 [![Python](https://img.shields.io/pypi/pyversions/torchtsetlin)](https://pypi.org/project/torchtsetlin/)
 [![CI](https://github.com/vlbthambawita/torchtsetlin/actions/workflows/ci.yml/badge.svg)](https://github.com/vlbthambawita/torchtsetlin/actions)
-[![docs](https://img.shields.io/badge/docs-mkdocs--material-blue)](https://vlbthambawita.github.io/torchtsetlin/)
+[![docs](https://img.shields.io/badge/docs-mkdocs--material-blue)](https://torchtsetlin.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A [Tsetlin machine](https://tsetlinmachine.org) learns propositional rules
@@ -109,15 +109,15 @@ example's True literals, forget the rest) and clauses of a random other class re
 probability controlled by the vote margin `T`. `torchtsetlin` evaluates a mini-batch with one
 matrix product, counts the feedback events per (clause, literal) with another, and turns the
 counts into binomial state transitions — the whole update is a handful of tensor ops. See the
-[concept pages](https://vlbthambawita.github.io/torchtsetlin/concepts/tsetlin-machine/) for
+[concept pages](https://torchtsetlin.org/concepts/tsetlin-machine/) for
 details and references.
 
 ## Documentation
 
 * Getting started, concepts, guides, examples and the full API reference:
-  <https://vlbthambawita.github.io/torchtsetlin/> (or `mkdocs serve` locally).
+  <https://torchtsetlin.org/> (or `mkdocs serve` locally).
 * Measured CPU vs GPU performance (throughput, scaling, memory, where the time goes):
-  [Benchmarks -> CPU vs GPU](https://vlbthambawita.github.io/torchtsetlin/cpu-vs-gpu/); the
+  [Benchmarks -> CPU vs GPU](https://torchtsetlin.org/cpu-vs-gpu/); the
   harness lives in [`benchmarks/`](benchmarks).
 * Runnable scripts in [`examples/`](examples) (see its
   [README](examples/README.md)): Noisy XOR, tabular data with thermometer encoding,
@@ -131,14 +131,14 @@ details and references.
   Regression TM (ICMLT 2021) and CTM-UNet (ISTM 2025), the latter building a dense per-pixel
   Tsetlin segmentation head, the graph Tsetlin machine (deep clauses over sequences, and
   images as graphs), and semantic segmentation with `SegmentationTsetlinMachine`. Each opens in Google Colab from its badge, and the
-  [documentation](https://vlbthambawita.github.io/torchtsetlin/examples/notebooks/) lists them.
+  [documentation](https://torchtsetlin.org/examples/notebooks/) lists them.
 
 ## Citation
 
 If you use torchtsetlin in research, please cite the preprint
 ([arXiv:2611.28195](https://arxiv.org/abs/2611.28195)), together with the Tsetlin machine papers
 whose algorithms you rely on (see the documentation). Other formats are at
-<https://vajira.info/torchtsetlin/cite/>, and GitHub's "Cite this repository" button reads
+<https://torchtsetlin.org/cite/>, and GitHub's "Cite this repository" button reads
 `CITATION.cff`.
 
 ```bibtex

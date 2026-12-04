@@ -66,7 +66,7 @@ it where it reproduces, and quantify the gap where it doesn't.
 ## Running them
 
 **In Google Colab:** click the *Open in Colab* badge at the top of a notebook (or see the
-[notebooks page](https://vlbthambawita.github.io/torchtsetlin/examples/notebooks/) of the
+[notebooks page](https://torchtsetlin.org/examples/notebooks/) of the
 documentation). The first code cell installs torchtsetlin from PyPI when it runs in Colab; for
 notebooks 2–9 pick *Runtime → Change runtime type → T4 GPU* first.
 
