@@ -1,11 +1,13 @@
 """3D convolutional Tsetlin machines. The test ids (T1...) refer to ``torchtsetlin_plans/plans/conv3d.md``."""
 
 import itertools
+import warnings
 
 import pytest
 import torch
 
 import torchtsetlin as tt
+from torchtsetlin import _triton as K
 
 
 def _rand_volume(shape, device, p=0.5):
@@ -174,6 +176,7 @@ def test_single_block_path_is_the_unblocked_path(device):
     assert torch.equal(states[0], states[1])
 
 
+@pytest.mark.filterwarnings("ignore:Conv3dTsetlinMachine")  # the tiny budget is the point
 def test_auto_patch_blocking_under_a_small_budget(device):
     x, y = tt.data.make_3d_shapes(32, size=(6, 8, 8), seed=0, device=device)
     m = tt.Conv3dTsetlinMachine(
@@ -182,7 +185,7 @@ def test_auto_patch_blocking_under_a_small_budget(device):
     m.update(x, y)  # lazy init happens here
     P = m._patches_per_example(x)
     assert m._patch_block(P) < P
-    assert m._chunk_elements_per_example(x) <= 3 * m._patch_block(P) * m.n_clauses_total + P * m.n_clauses_total // 4 + 2 * m.n_clauses_total * m.n_literals + P * m.n_literals
+    assert m._chunk_elements_per_example(x) <= 3 * m._patch_block(P) * m.n_clauses_total + P * m.n_clauses_total // 4 + P * m.n_literals
     ref = tt.Conv3dTsetlinMachine(2, 10, T=10, s=5.0, patch_size=3, position_encoding=False).to(device)
     ref.load_state_dict(m.state_dict())
     ref.eval()
@@ -287,3 +290,95 @@ def test_plot_3d_clauses():
     fig = tt.viz.plot_conv_clauses(m, range(4))
     assert len(fig.axes) == 4
     tt.viz.plot_conv_clause(m, 0, depth=1)
+
+
+# ---- issue #17: patch blocks sized for the path that runs --------------------------------
+def _issue17_model(budget, **kw):
+    # the issue's geometry with 400 clauses per class: 2*C*L alone is most of the budget
+    return tt.Conv3dTsetlinMachine(
+        10, 400, 1000, 5.0, patch_size=(4, 10, 10), position_encoding=True,
+        input_shape=(1, 8, 28, 28), max_chunk_elements=budget, **kw)
+
+
+def test_patch_block_does_not_charge_the_include_mask():
+    m = _issue17_model(8_000_000)
+    P, C, L = 1805, m.n_clauses_total, m.n_literals
+    assert m._patches_per_example(torch.zeros(1, 1, 8, 28, 28, dtype=torch.bool)) == P
+    assert 2 * C * L + P * L > 8_000_000 // 2  # the old formula returned a block of 1 here
+    Pb = m._patch_block(P)
+    assert 300 < Pb < P
+    assert 3 * Pb * C + P * C // 4 + P * L <= 8_000_000  # the dense terms still fit
+    x = torch.zeros(1, 1, 8, 28, 28, dtype=torch.bool)
+    assert m._chunk_elements_per_example(x) == 3 * Pb * C + P * C // 4 + P * L
+    # never below the floor, whatever the budget
+    tiny = _issue17_model(1000)
+    assert tiny._patch_block(P) == tt.Conv3dTsetlinMachine._MIN_PATCH_BLOCK
+    # an explicit patches_per_chunk is still honoured exactly
+    assert _issue17_model(8_000_000, patches_per_chunk=3)._patch_block(P) == 3
+
+
+def test_tiny_dense_blocks_warn_once():
+    m = tt.Conv3dTsetlinMachine(2, 4, T=3, patch_size=(2, 3, 3), position_encoding=False,
+                                input_shape=(1, 6, 12, 12), max_chunk_elements=500)
+    x = torch.rand(2, 1, 6, 12, 12) > 0.5
+    P = m._patches_per_example(x)
+    assert m._patch_block(P) * 8 < P
+    m.eval()
+    with pytest.warns(UserWarning, match="max_chunk_elements") as rec:
+        m.cpu()._evaluate_dense(m._encode(x).float(), empty_value=False)
+        m._evaluate_dense(m._encode(x).float(), empty_value=False)
+    assert len([w for w in rec if "blocks of" in str(w.message)]) == 1
+    # patches_per_chunk is the user's choice: no warning
+    q = tt.Conv3dTsetlinMachine(2, 4, T=3, patch_size=(2, 3, 3), position_encoding=False,
+                                input_shape=(1, 6, 12, 12), patches_per_chunk=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        q._evaluate_dense(q._encode(x).float(), empty_value=False)
+
+
+@pytest.mark.skipif(not (torch.cuda.is_available() and K.available(torch.device("cuda"))),
+                    reason="needs CUDA and Triton")
+def test_blocked_dense_models_still_take_the_fused_path(monkeypatch):
+    """Issue #17: a dense block below P took the model off the fused CUDA path."""
+    calls = {"commit": 0}
+    real = K.fused_commit
+
+    def commit(*a, **k):
+        calls["commit"] += 1
+        return real(*a, **k)
+
+    monkeypatch.setattr(K, "fused_commit", commit)
+    dev = torch.device("cuda")
+    kw = dict(patch_size=(4, 10, 10), position_encoding=True, input_shape=(1, 8, 16, 16))
+    x = torch.rand(2, 1, 8, 16, 16, device=dev) > 0.5
+    y = torch.tensor([0, 1], device=dev)
+    states = []
+    for budget in (2_500_000, 2**30):  # dense block below P, then one block
+        torch.manual_seed(17)
+        m = tt.Conv3dTsetlinMachine(2, 2000, 500, 5.0, max_chunk_elements=budget, **kw).to(dev)
+        m.cuda_graphs = False
+        P = m._patches_per_example(x)
+        assert (m._patch_block(P) < P) == (budget < 2**30)
+        assert m._fused_eval_ok(P)
+        calls["commit"] = 0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # the batch fits one fused chunk: no warning
+            m.update(x, y)
+        assert calls["commit"] == 1  # events mode, committed by the fused kernel
+        states.append(m.ta_state.clone())
+    assert torch.equal(states[0], states[1])  # same path, same draws
+
+
+@pytest.mark.skipif(not (torch.cuda.is_available() and K.available(torch.device("cuda"))),
+                    reason="needs CUDA and Triton")
+def test_batches_larger_than_one_fused_chunk_warn_once():
+    dev = torch.device("cuda")
+    m = tt.Conv3dTsetlinMachine(2, 2000, 500, 5.0, patch_size=(4, 10, 10), input_shape=(1, 8, 16, 16),
+                                max_chunk_elements=2_500_000).to(dev)
+    x = torch.rand(8, 1, 8, 16, 16, device=dev) > 0.5
+    y = torch.randint(0, 2, (8,), device=dev)
+    with pytest.warns(UserWarning, match="does not fit one fused chunk") as rec:
+        m.update(x, y)
+        m.update(x, y)
+    assert len([w for w in rec if "fused chunk" in str(w.message)]) == 1
+    assert rec[0].filename == __file__  # points at the caller's update

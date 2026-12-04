@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from typing import Any, List, Optional, Tuple, Union
 
 import torch
@@ -142,14 +143,15 @@ class _ConvMixin:
         return P * C + P * self.n_literals  # type: ignore[attr-defined]
 
     # ---- fused CUDA evaluation (Triton) ------------------------------------------------
-    def _one_patch_block(self, P: int) -> bool:
-        """Whether the patch axis is evaluated in one block (always, for 2D models)."""
+    def _fused_patches_ok(self, P: int) -> bool:
+        """Whether the fused kernel may take all ``P`` patches at once (always, for 2D models;
+        3D models only refuse when ``patches_per_chunk`` asks for fewer)."""
         return True
 
     def _fused_eval_ok(self, P: int) -> bool:
         """Whether clauses are evaluated by the fused Triton kernel on bit-packed literals
         (:func:`torchtsetlin._triton.conv_eval`): CUDA with Triton, outside ``torch.compile``."""
-        return (self._one_patch_block(P) and _triton.available(self.ta_state.device)  # type: ignore[attr-defined]
+        return (self._fused_patches_ok(P) and _triton.available(self.ta_state.device)  # type: ignore[attr-defined]
                 and not torch.compiler.is_compiling())
 
     def _fused_chunk_size(self, xb: Tensor) -> int:
@@ -516,10 +518,13 @@ class _Conv3dMixin(_ConvMixin):
     ``torchtsetlin_plans/plans/conv3d.md`` (Theorem 4). With ``D = kd = 1`` the literal tensor is bitwise the
     one :class:`ConvTsetlinMachine` builds, so the two models train identically.
 
-    Volumes have many patches, so a single example can exceed ``max_chunk_elements``. Then
-    (or when ``patches_per_chunk`` is set) clause evaluation and the patch draw run over
-    blocks of the patch axis. The OR and the draw are both exact under that split (the draw
-    is equal in distribution); with a single block the 2D code path runs as is.
+    Volumes have many patches, so a single example can exceed ``max_chunk_elements`` on the
+    dense path (no Triton, or a batch larger than one fused chunk). Then (or when
+    ``patches_per_chunk`` is set) clause evaluation and the patch draw run over blocks of the
+    patch axis, never smaller than 16 patches unless ``patches_per_chunk`` asks for it. The
+    OR and the draw are both exact under that split (the draw is equal in distribution);
+    with a single block the 2D code path runs as is. The fused CUDA path never needs
+    blocks (it keeps no ``(P, C)`` intermediates), so it ignores the dense block size.
     """
 
     patch_size: Tuple[int, int, int]  # type: ignore[assignment]
@@ -595,17 +600,29 @@ class _Conv3dMixin(_ConvMixin):
         Pd, Ph, Pw = self._grid(xb.shape[2], xb.shape[3], xb.shape[4])
         return Pd * Ph * Pw
 
+    #: Smallest automatic patch block: below this, per-block launch overhead dominates and a
+    #: smaller block saves almost no memory (issue #17).
+    _MIN_PATCH_BLOCK = 16
+
     def _patch_block(self, P: int) -> int:
-        """Patches evaluated together; ``P`` (one block) unless one example would exceed
-        ``max_chunk_elements`` or ``patches_per_chunk`` asks for less."""
+        """Patches the *dense* path evaluates together; ``P`` (one block) unless one example's
+        intermediates would exceed ``max_chunk_elements`` or ``patches_per_chunk`` asks for
+        less. The fused CUDA path does not block (:meth:`_fused_patches_ok`).
+
+        The per-example terms are those :meth:`_chunk_elements_per_example` charges: float
+        ``(block, C)`` intermediates, the bool ``(P, C)`` matches and the ``(P, 2F)`` literals.
+        The model's own ``(C, 2F)`` include mask is not charged: it exists anyway and the
+        matmul reads it in place (charging it collapsed blocks and chunks to one, issue #17).
+        """
         if self.patches_per_chunk is not None:
             return max(1, min(P, self.patches_per_chunk))
         C = self.n_clauses_total  # type: ignore[attr-defined]
         L = self.n_literals  # type: ignore[attr-defined]
         budget = self.max_chunk_elements  # type: ignore[attr-defined]
-        if 3 * P * C + 2 * C * L + P * L <= budget:
+        if 3 * P * C + P * L <= budget:
             return P
-        return max(1, min(P, (budget - 2 * C * L - P * L) // (3 * C)))
+        block = (budget - P * L - (P * C) // 4) // (3 * C)
+        return max(min(P, self._MIN_PATCH_BLOCK), min(P, block))
 
     def _chunk_elements_per_example(self, xb: Tensor) -> int:  # type: ignore[override]
         P = self._patches_per_example(xb)
@@ -616,7 +633,28 @@ class _Conv3dMixin(_ConvMixin):
         # (a quarter of a float element per entry) and the literals still span every patch.
         C = self.n_clauses_total  # type: ignore[attr-defined]
         L = self.n_literals  # type: ignore[attr-defined]
-        return 3 * Pb * C + (P * C) // 4 + 2 * C * L + P * L
+        return 3 * Pb * C + (P * C) // 4 + P * L
+
+    def _fused_patches_ok(self, P: int) -> bool:  # type: ignore[override]
+        return self.patches_per_chunk is None or self.patches_per_chunk >= P
+
+    def _events_chunk_size(self, xb: Tensor) -> int:  # type: ignore[override]
+        n = super()._events_chunk_size(xb)
+        if n < xb.shape[0] and self._fused_eval_ok(self._patches_per_example(xb)):
+            self._warn_slow_path(
+                "fused",
+                f"a batch of {xb.shape[0]} does not fit one fused chunk ({n} examples under "
+                f"max_chunk_elements={self.max_chunk_elements}), so this update leaves the "  # type: ignore[attr-defined]
+                "fused CUDA path; raise max_chunk_elements or use smaller batches",
+            )
+        return n
+
+    def _warn_slow_path(self, kind: str, message: str, stacklevel: int = 5) -> None:
+        """Warn once per model and kind that an update runs on a slow path (issue #17)."""
+        warned = self.__dict__.setdefault("_slow_path_warned", set())
+        if kind not in warned:
+            warned.add(kind)
+            warnings.warn(f"{type(self).__name__}: {message}", stacklevel=stacklevel)
 
     def _position_bits(self, Pd: int, Ph: int, Pw: int, device: torch.device) -> Tensor:  # type: ignore[override]
         """``(P, (Pd-1)+(Ph-1)+(Pw-1))`` thermometer bits for every patch (row-major)."""
@@ -655,14 +693,18 @@ class _Conv3dMixin(_ConvMixin):
         return torch.cat([patches, 1.0 - patches], dim=2)
 
     # ---- patch-blocked evaluation and feedback --------------------------------------
-    def _one_patch_block(self, P: int) -> bool:  # type: ignore[override]
-        return self._patch_block(P) >= P
-
     def _evaluate_dense(self, literals: Tensor, empty_value: bool) -> Tuple[Tensor, Any]:  # type: ignore[override]
         B, P, L = literals.shape
         Pb = self._patch_block(P)
         if Pb >= P:
             return super()._evaluate_dense(literals, empty_value)
+        if self.patches_per_chunk is None and Pb * 8 < P:
+            self._warn_slow_path(
+                "block",
+                f"clause evaluation splits {P} patches into blocks of {Pb} to stay under "
+                f"max_chunk_elements={self.max_chunk_elements}; raise it (or set "  # type: ignore[attr-defined]
+                "patches_per_chunk) if memory allows",
+            )
         C = self.n_clauses_total  # type: ignore[attr-defined]
         matches = torch.empty(B, P, C, dtype=torch.bool, device=literals.device)
         for sl in chunk_indices(P, Pb):
@@ -684,7 +726,7 @@ class _Conv3dMixin(_ConvMixin):
     ) -> None:
         B, P, L = literals.shape
         Pb = self._patch_block(P)
-        if Pb >= P:
+        if Pb >= P or not isinstance(ctx, Tensor):  # one block, or events of the fused path
             super()._feedback_counts(literals, ctx, sel_fire_i, sel_nofire_i, sel_fire_ii, acc)
             return
         matches: Tensor = ctx

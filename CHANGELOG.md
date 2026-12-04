@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**Fix: large `Conv3d*` models stay on the fused CUDA path** (issue #17). The patch block of
+the dense path charged the model's own `(C, 2F)` include mask (`2·C·L`) against the per-chunk
+budget, so with the default `max_chunk_elements` moderately large 3D models evaluated one
+patch per block and one example per chunk, and any split also took them off the fused Triton
+path (orders of magnitude slower training; e.g. kd=4, 8 000 clauses per class). The fused
+path now ignores the dense block (it keeps no `(P, C)` intermediates; only an explicit
+`patches_per_chunk < P` keeps a model off it), the dense accounting no longer charges the
+include mask, automatic blocks are at least 16 patches, and a one-time warning names
+`max_chunk_elements` when the dense block falls below `P/8` or a CUDA batch does not fit one
+fused chunk. One-block models are unchanged; learning was never affected, only speed (and the
+random draw order of models that used to be blocked).
+
 **Fix: graph TM CUDA graphs keep full and padded batches apart** (issue #35). A depth-1
 update captured for a batch whose graphs fill every node slot (`GraphBatch.full_nodes`,
 bit-packed evaluation without a node mask) was replayed for a padded batch of the same shape,
