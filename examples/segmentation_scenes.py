@@ -28,7 +28,7 @@ import torch
 
 import torchtsetlin as tt
 
-CLASSES = list(tt.data.SCENE_CLASSES)
+CLASSES = list(tt.datasets.SCENE_CLASSES)
 
 
 def booleanize(rgb, n_bits, device):
@@ -111,7 +111,7 @@ def main() -> None:
 
     tt.seed_everything(args.seed)
     n = args.n_train + args.n_test
-    rgb, lab = tt.data.make_scenes(n, args.size, seed=args.seed, device=args.device)
+    rgb, lab = tt.datasets.make_scenes(n, args.size, seed=args.seed, device=args.device)
     x = booleanize(rgb, args.bits, args.device)
     x_tr, y_tr = x[: args.n_train], lab[: args.n_train]
     x_te, y_te = x[args.n_train :], lab[args.n_train :]

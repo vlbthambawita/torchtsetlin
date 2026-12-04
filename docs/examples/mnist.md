@@ -7,8 +7,8 @@ Full scripts: `examples/mnist_flat.py` and `examples/mnist_conv.py` (require tor
 ```python
 import torchtsetlin as tt
 
-x_train, y_train = tt.data.load_mnist_boolean("./data", train=True, threshold=0.3, device="cuda")
-x_test, y_test = tt.data.load_mnist_boolean("./data", train=False, threshold=0.3, device="cuda")
+x_train, y_train = tt.datasets.load_mnist_boolean("./data", train=True, threshold=0.3, device="cuda")
+x_test, y_test = tt.datasets.load_mnist_boolean("./data", train=False, threshold=0.3, device="cuda")
 
 model = tt.TsetlinMachine(784, 10, n_clauses=2000, T=50, s=10.0, weighted=True)
 trainer = tt.Trainer(model, device="cuda", batch_size=32,
@@ -25,8 +25,8 @@ after hundreds of epochs.
 
 ```python
 enc = tt.data.AdaptiveThresholdEncoder(block_size=11, C=2)          # book/paper recipe
-x_train, y_train = tt.data.load_mnist_boolean("./data", train=True, encoder=lambda x: enc(x * 255), device="cuda")
-x_test, y_test = tt.data.load_mnist_boolean("./data", train=False, encoder=lambda x: enc(x * 255), device="cuda")
+x_train, y_train = tt.datasets.load_mnist_boolean("./data", train=True, encoder=lambda x: enc(x * 255), device="cuda")
+x_test, y_test = tt.datasets.load_mnist_boolean("./data", train=False, encoder=lambda x: enc(x * 255), device="cuda")
 
 model = tt.ConvTsetlinMachine(10, n_clauses=2000, T=2500, s=10.0, patch_size=10, weighted=True)
 trainer = tt.Trainer(model, device="cuda", batch_size=32)

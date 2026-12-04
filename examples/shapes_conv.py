@@ -46,8 +46,8 @@ def main() -> None:
     args = ap.parse_args()
 
     tt.seed_everything(args.seed)
-    x_train, y_train = tt.data.make_shapes(2000, size=args.size, seed=0)
-    x_test, y_test = tt.data.make_shapes(1000, size=args.size, seed=1)
+    x_train, y_train = tt.datasets.make_shapes(2000, size=args.size, seed=0)
+    x_test, y_test = tt.datasets.make_shapes(1000, size=args.size, seed=1)
     print(f"images {tuple(x_train.shape)} -> patches of {args.patch}x{args.patch}")
 
     model = tt.ConvTsetlinMachine(

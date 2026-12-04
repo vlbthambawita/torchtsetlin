@@ -56,8 +56,8 @@ def main() -> None:
     args = ap.parse_args()
 
     size = (args.depth, args.size, args.size)
-    x_train, y_train = tt.data.make_3d_shapes(2000, size=size, seed=0)
-    x_test, y_test = tt.data.make_3d_shapes(1000, size=size, seed=1)
+    x_train, y_train = tt.datasets.make_3d_shapes(2000, size=size, seed=0)
+    x_test, y_test = tt.datasets.make_3d_shapes(1000, size=size, seed=1)
     print(f"volumes {tuple(x_train.shape)} -> 3x3x3 windows")
     common = dict(T=args.T, s=args.s, n_states=100)
 

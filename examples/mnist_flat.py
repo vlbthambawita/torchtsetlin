@@ -23,8 +23,8 @@ def main() -> None:
     args = ap.parse_args()
 
     tt.seed_everything(0)
-    x_train, y_train = tt.data.load_mnist_boolean(args.root, train=True, threshold=0.3, device=args.device)
-    x_test, y_test = tt.data.load_mnist_boolean(args.root, train=False, threshold=0.3, device=args.device)
+    x_train, y_train = tt.datasets.load_mnist_boolean(args.root, train=True, threshold=0.3, device=args.device)
+    x_test, y_test = tt.datasets.load_mnist_boolean(args.root, train=False, threshold=0.3, device=args.device)
 
     model = tt.TsetlinMachine(784, 10, n_clauses=args.clauses, T=args.T, s=args.s, weighted=args.weighted)
     trainer = tt.Trainer(

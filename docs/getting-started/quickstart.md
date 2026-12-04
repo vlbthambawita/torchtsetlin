@@ -13,8 +13,8 @@ NumPy arrays). Continuous or categorical data is *Booleanized* first — see
 ```python
 import torch, torchtsetlin as tt
 
-x_train, y_train = tt.data.make_noisy_xor(5000, noise=0.4, seed=0)
-x_test, y_test = tt.data.make_noisy_xor(2000, noise=0.0, seed=1)
+x_train, y_train = tt.datasets.make_noisy_xor(5000, noise=0.4, seed=0)
+x_test, y_test = tt.datasets.make_noisy_xor(2000, noise=0.0, seed=1)
 x_train.shape, x_train.dtype, y_train[:5]
 # (torch.Size([5000, 12]), torch.bool, tensor([0, 1, 1, 0, 1]))
 ```

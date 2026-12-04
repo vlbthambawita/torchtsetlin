@@ -1,14 +1,14 @@
 # Benchmark datasets
 
-`torchtsetlin.data` ships loaders for the datasets of published Tsetlin-machine benchmarks.
+`torchtsetlin.datasets` ships loaders for the datasets of published Tsetlin-machine benchmarks.
 Like torchvision datasets, they download from the original source the first time you use
 them and read a local cache afterwards:
 
 ```python
 import torchtsetlin as tt
 
-train = tt.data.HIGGS(root="./data", train=True, download=True)   # downloads once
-test = tt.data.HIGGS(root="./data", train=False)                  # read from the cache
+train = tt.datasets.HIGGS(root="./data", train=True, download=True)   # downloads once
+test = tt.datasets.HIGGS(root="./data", train=False)                  # read from the cache
 
 model = tt.TsetlinMachine(train.n_features, train.n_classes, 100, T=1000, s=1.0, weighted=True)
 trainer = tt.Trainer(model, batch_size=50)
@@ -37,7 +37,7 @@ paper's preprocessing by default.
 | IMDB | `IMDB` | Keras `imdb.npz` | multi-hot, 5,000 most frequent words | official 25k/25k |
 | REUTERS | `Reuters` | Keras `reuters.npz`, 10 most frequent topics | multi-hot, 5,000 most frequent words | Keras 80/20 |
 
-`tt.data.BayesianNetworkDataset.PAPER_TARGETS` lists the six target nodes, and
+`tt.datasets.BayesianNetworkDataset.PAPER_TARGETS` lists the six target nodes, and
 `examples/tm_mcaf_datasets.py` loads all 15 datasets and trains a weighted machine at the
 paper's settings.
 
@@ -67,11 +67,11 @@ unchanged:
 
 ```python
 enc = tt.data.ThermometerEncoder(8)
-train = tt.data.HIGGS(root, encoder=enc)
-test = tt.data.HIGGS(root, train=False, encoder=enc)          # same thresholds as train
+train = tt.datasets.HIGGS(root, encoder=enc)
+test = tt.datasets.HIGGS(root, train=False, encoder=enc)          # same thresholds as train
 
-tt.data.BooleanImageDataset("fashion-mnist", root, encoder=tt.data.AdaptiveThresholdEncoder(11, 2.0))
-tt.data.IMDB(root, encoder=tt.data.HypervectorEncoder(5000, dim=2048))
+tt.datasets.BooleanImageDataset("fashion-mnist", root, encoder=tt.data.AdaptiveThresholdEncoder(11, 2.0))
+tt.datasets.IMDB(root, encoder=tt.data.HypervectorEncoder(5000, dim=2048))
 ```
 
 | Loader | What the encoder receives |

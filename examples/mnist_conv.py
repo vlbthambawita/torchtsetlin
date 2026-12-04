@@ -43,10 +43,10 @@ def main() -> None:
     def booleanize(x: torch.Tensor) -> torch.Tensor:
         return enc(x * 255.0)
 
-    x_train, y_train = tt.data.load_mnist_boolean(
+    x_train, y_train = tt.datasets.load_mnist_boolean(
         args.root, train=True, encoder=booleanize, device=args.device, max_samples=args.max_samples
     )
-    x_test, y_test = tt.data.load_mnist_boolean(args.root, train=False, encoder=booleanize, device=args.device)
+    x_test, y_test = tt.datasets.load_mnist_boolean(args.root, train=False, encoder=booleanize, device=args.device)
 
     common = dict(
         n_clauses=args.clauses,

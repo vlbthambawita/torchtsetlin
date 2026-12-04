@@ -1,17 +1,10 @@
-"""Data preparation: Booleanization encoders and datasets."""
+"""Data preparation: Booleanization encoders, splits and dataset wrappers.
 
-from .benchmarks import (
-    HIGGS,
-    IMDB,
-    BayesianNetworkDataset,
-    BooleanImageDataset,
-    Electricity,
-    MagicTelescope,
-    PhishingWebsites,
-    Reuters,
-    random_oversample,
-    stratified_split,
-)
+The datasets themselves are in :mod:`torchtsetlin.datasets`; the generators and loaders that
+used to live here (``make_noisy_xor``, ``load_mnist_boolean``, ...) remain importable from
+this module.
+"""
+
 from .datasets import (
     SCENE_CLASSES,
     BooleanTensorDataset,
@@ -47,16 +40,9 @@ from .encoders import (
     thermometer_thresholds,
 )
 from .graphs import GraphBatch, SymbolTable
+from .splits import random_oversample, stratified_split
 
 __all__ = [
-    "HIGGS",
-    "IMDB",
-    "BayesianNetworkDataset",
-    "BooleanImageDataset",
-    "Electricity",
-    "MagicTelescope",
-    "PhishingWebsites",
-    "Reuters",
     "random_oversample",
     "stratified_split",
     "QuantileOneHotEncoder",

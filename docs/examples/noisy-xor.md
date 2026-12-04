@@ -8,8 +8,8 @@ import torch, torchtsetlin as tt
 
 tt.seed_everything(0)
 device = "cuda" if torch.cuda.is_available() else "cpu"
-x_train, y_train = tt.data.make_noisy_xor(5000, noise=0.4, seed=0)
-x_test, y_test = tt.data.make_noisy_xor(5000, noise=0.0, seed=1)
+x_train, y_train = tt.datasets.make_noisy_xor(5000, noise=0.4, seed=0)
+x_test, y_test = tt.datasets.make_noisy_xor(5000, noise=0.0, seed=1)
 
 model = tt.TsetlinMachine(12, 2, n_clauses=20, T=15, s=3.9, n_states=50)
 trainer = tt.Trainer(model, device=device, batch_size=10,

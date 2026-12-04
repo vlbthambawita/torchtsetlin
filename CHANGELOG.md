@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-**New: benchmark datasets that download on first use** (issue #54). `torchtsetlin.data` now
+**New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to
+`torchtsetlin.data` for the operations on data (encoders, splits, wrappers, `GraphBatch`), as
+in `torchvision.datasets`. It holds the new downloadable benchmarks below, the generators
+(`make_noisy_xor`, `make_shapes`, `make_scenes`, ...) and the torchvision loaders
+(`load_mnist_boolean`, ...). Nothing breaks: the generators and loaders remain importable
+from `torchtsetlin.data` as before (same objects), and the documentation now uses
+`tt.datasets.`.
+
+**New: benchmark datasets that download on first use** (issue #54). `torchtsetlin.datasets`
 loads the 15 benchmarks of TM-MCAF (arXiv 2612.01468) like torchvision datasets: the first
 use with `download=True` fetches the original files (SHA-256 checked) into
 `root/<Name>/raw/` and writes a processed cache; later uses read the cache. `root` defaults
@@ -13,7 +21,7 @@ word-index files, with Keras's `load_data` rules) and `BooleanImageDataset` (MNI
 Fashion-MNIST and KMNIST through torchvision, thresholded at 75). Each uses the paper's
 Booleanization by default and fits it on the training split only; `encoder=` replaces it
 with any encoder (a copy is fitted on the training split, categorical columns stay one-hot,
-text encoders get padded word-index batches). Also new:
+text encoders get padded word-index batches). Also new in `torchtsetlin.data`:
 `QuantileOneHotEncoder` (the bins of scikit-learn's quantile `KBinsDiscretizer`, one-hot,
 with categorical columns), `stratified_split` and `random_oversample`. No new dependency;
 the image datasets need the `vision` extra. Guide: *Guides → Benchmark datasets*; example:

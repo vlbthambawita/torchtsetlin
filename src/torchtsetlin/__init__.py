@@ -10,7 +10,7 @@ Quick start::
     pred = model.predict(x_test.cuda())  # argmax of the vote sums
 """
 
-from . import data, functional, interpret, metrics, viz
+from . import data, datasets, functional, interpret, metrics, viz
 from .models import (
     CoalescedSegmentationTsetlinMachine,
     CoalescedTsetlinMachine,
@@ -49,6 +49,7 @@ __all__ = [
     "__version__",
     # sub-packages
     "data",
+    "datasets",
     "functional",
     "interpret",
     "metrics",

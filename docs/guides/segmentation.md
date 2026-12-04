@@ -20,7 +20,7 @@ usually the information a segmenter needs; use a thermometer:
 ```python
 import torch, torchtsetlin as tt
 
-rgb, labels = tt.data.make_scenes(300, 32, seed=0)          # (N, 3, H, W) float, (N, H, W) long
+rgb, labels = tt.datasets.make_scenes(300, 32, seed=0)          # (N, 3, H, W) float, (N, H, W) long
 enc = tt.data.ColorThermometerEncoder(n_bits=4, value_range=(0.0, 1.0))
 x = enc(rgb).float()                                        # (N, 12, H, W) Boolean planes
 ```
@@ -39,7 +39,7 @@ model = tt.SegmentationTsetlinMachine(
     patches_per_commit=128,     # pixels per feedback commit — see below
     weighted=True, n_states=100,
 ).to("cuda")
-model.class_names = list(tt.data.SCENE_CLASSES)
+model.class_names = list(tt.datasets.SCENE_CLASSES)
 
 trainer = tt.Trainer(model, device="cuda", batch_size=8)     # batch_size is in IMAGES
 trainer.fit((x[:220], labels[:220]), epochs=8, val_data=(x[220:], labels[220:]))
@@ -177,7 +177,7 @@ tt.viz.plot_vote_map(model.vote_map(x[:1]), class_index=1, class_name="building"
 ## Real datasets
 
 ```python
-x, y = tt.data.load_voc_segmentation_boolean("./data", image_set="train", size=96)
+x, y = tt.datasets.load_voc_segmentation_boolean("./data", image_set="train", size=96)
 model = tt.SegmentationTsetlinMachine(21, 400, T=80, patch_size=3, ignore_index=255)
 ```
 

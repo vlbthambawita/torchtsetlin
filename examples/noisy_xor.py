@@ -19,8 +19,8 @@ def main() -> None:
     args = ap.parse_args()
 
     tt.seed_everything(0)
-    x_train, y_train = tt.data.make_noisy_xor(5000, noise=0.4, seed=0)
-    x_test, y_test = tt.data.make_noisy_xor(5000, noise=0.0, seed=1)
+    x_train, y_train = tt.datasets.make_noisy_xor(5000, noise=0.4, seed=0)
+    x_test, y_test = tt.datasets.make_noisy_xor(5000, noise=0.0, seed=1)
 
     model = tt.TsetlinMachine(
         n_features=12, n_classes=2, n_clauses=20, T=15, s=3.9, n_states=50,

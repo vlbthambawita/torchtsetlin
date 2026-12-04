@@ -11,8 +11,8 @@ runnable as written, and all of them have full counterparts in the repository's
 \begin{lstlisting}[style=ttpython]
 import torchtsetlin as tt
 
-x_train, y_train = tt.data.make_noisy_xor(5000, noise=0.4)    # Boolean features, int labels
-x_test,  y_test  = tt.data.make_noisy_xor(2000, noise=0.0, seed=1)
+x_train, y_train = tt.datasets.make_noisy_xor(5000, noise=0.4)    # Boolean features, int labels
+x_test,  y_test  = tt.datasets.make_noisy_xor(2000, noise=0.0, seed=1)
 
 model = tt.TsetlinMachine(n_features=12, n_classes=2, n_clauses=20, T=15, s=3.9).to("cuda")
 
@@ -81,9 +81,9 @@ dev = "cuda"
 enc = tt.data.AdaptiveThresholdEncoder(block_size=11, C=2, method="gaussian").to(dev)
 booleanize = lambda x: enc(x * 255.0)
 
-x_train, y_train = tt.data.load_mnist_boolean("./data", train=True,
+x_train, y_train = tt.datasets.load_mnist_boolean("./data", train=True,
                                               encoder=booleanize, device=dev)
-x_test,  y_test  = tt.data.load_mnist_boolean("./data", train=False,
+x_test,  y_test  = tt.datasets.load_mnist_boolean("./data", train=False,
                                               encoder=booleanize, device=dev)
 
 model = tt.ConvTsetlinMachine(
@@ -122,8 +122,8 @@ volume classifier takes $(B, Z, D, H, W)$ Booleans; a single-plane volume may be
 $(B, D, H, W)$.
 
 \begin{lstlisting}[style=ttpython]
-x_train, y_train = tt.data.make_3d_shapes(2000, size=(8, 12, 12))   # (n, 1, 8, 12, 12)
-x_test,  y_test  = tt.data.make_3d_shapes(1000, size=(8, 12, 12), seed=1)
+x_train, y_train = tt.datasets.make_3d_shapes(2000, size=(8, 12, 12))   # (n, 1, 8, 12, 12)
+x_test,  y_test  = tt.datasets.make_3d_shapes(1000, size=(8, 12, 12), seed=1)
 
 model = tt.Conv3dTsetlinMachine(
     n_classes=2, n_clauses=20, T=15, s=10.0,
@@ -142,7 +142,7 @@ A segmentation model takes $(B, Z, H, W)$ planes and $(B, H, W)$ label maps, and
 trainer reports pixel accuracy, mean IoU, mean Dice and per-class IoU on its own.
 
 \begin{lstlisting}[style=ttpython]
-rgb, labels = tt.data.make_scenes(300, size=32)          # (n, 3, 32, 32) RGB, (n, 32, 32)
+rgb, labels = tt.datasets.make_scenes(300, size=32)          # (n, 3, 32, 32) RGB, (n, 32, 32)
 enc = tt.data.ColorThermometerEncoder(n_bits=4, value_range=(0.0, 1.0))
 pyramid = tt.data.PyramidEncoder(scales=(1, 2, 4), patch=3)  # neighbourhood + coarse layout
 x = pyramid(enc(rgb).float()).float()                       # Boolean planes per pixel

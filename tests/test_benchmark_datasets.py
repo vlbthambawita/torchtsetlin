@@ -16,11 +16,11 @@ import pytest
 import torch
 
 import torchtsetlin as tt
-from torchtsetlin.data import benchmarks as B
-from torchtsetlin.data._arff import read_arff
-from torchtsetlin.data._bif import parse_bif
-from torchtsetlin.data._download import download_url
 from torchtsetlin.data.encoders import QuantileOneHotEncoder
+from torchtsetlin.datasets import benchmarks as B
+from torchtsetlin.datasets._arff import read_arff
+from torchtsetlin.datasets._bif import parse_bif
+from torchtsetlin.datasets._download import download_url
 
 
 def _sha(path):
@@ -235,20 +235,20 @@ def toy_network(tmp_path, monkeypatch):
 
 
 def test_bayesian_network_dataset_samples_once_and_one_hot_encodes(toy_network):
-    d = tt.data.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=500)
-    te = tt.data.BayesianNetworkDataset("toy", "C", toy_network, train=False, n_samples=500)
+    d = tt.datasets.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=500)
+    te = tt.datasets.BayesianNetworkDataset("toy", "C", toy_network, train=False, n_samples=500)
     assert len(d) + len(te) == 500 and d.classes == ["no", "yes"]
     assert d.columns == ["A", "B", "D"] and d.x.shape == (len(d), 2 + 3 + 2)
     assert (d.x.sum(dim=1) == 3).all()
     assert d.markov_blanket() == ["A", "B", "D"]
-    again = tt.data.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500)
+    again = tt.datasets.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500)
     assert torch.equal(again.x, d.x)  # the samples are cached per (n_samples, seed)
-    other = tt.data.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500, sample_seed=1)
+    other = tt.datasets.BayesianNetworkDataset("toy", "C", toy_network, n_samples=500, sample_seed=1)
     assert not torch.equal(other.x, d.x)
     with pytest.raises(ValueError, match="not a node"):
-        tt.data.BayesianNetworkDataset("toy", "Z", toy_network, n_samples=500)
+        tt.datasets.BayesianNetworkDataset("toy", "Z", toy_network, n_samples=500)
     with pytest.raises(ValueError, match="network must be one of"):
-        tt.data.BayesianNetworkDataset("nope", "C", toy_network)
+        tt.datasets.BayesianNetworkDataset("nope", "C", toy_network)
 
 
 # ---------------------------------------------------------------------- Keras text
@@ -276,8 +276,8 @@ def fake_keras(tmp_path, monkeypatch):
     words = {f"w{r}": r for r in range(1, 12)}
     for name in ("imdb_word_index.json", "reuters_word_index.json"):
         (server / name).write_text(json.dumps(words))
-    for cls, npz, index in ((tt.data.IMDB, "imdb.npz", "imdb_word_index.json"),
-                            (tt.data.Reuters, "reuters.npz", "reuters_word_index.json")):
+    for cls, npz, index in ((tt.datasets.IMDB, "imdb.npz", "imdb_word_index.json"),
+                            (tt.datasets.Reuters, "reuters.npz", "reuters_word_index.json")):
         monkeypatch.setattr(cls, "base_url", server.as_uri() + "/")
         monkeypatch.setattr(cls, "npz_sha256", _sha(server / npz))
         monkeypatch.setattr(cls, "index_sha256", _sha(server / index))
@@ -286,7 +286,7 @@ def fake_keras(tmp_path, monkeypatch):
 
 def test_imdb_follows_the_keras_load_data_rules(fake_keras):
     root, docs, _ = fake_keras
-    d = tt.data.IMDB(root, download=True, num_words=8)
+    d = tt.datasets.IMDB(root, download=True, num_words=8)
     perm = np.arange(20)
     np.random.RandomState(113).shuffle(perm)  # Keras shuffles train with seed 113
     ref = _keras_reference([docs[i] for i in perm], 8)
@@ -296,7 +296,7 @@ def test_imdb_follows_the_keras_load_data_rules(fake_keras):
         assert set(torch.nonzero(d.x[i]).flatten().tolist()) == set(seq)
     assert d.feature_names[:6] == ["<pad>", "<start>", "<oov>", "<unused>", "w1", "w2"]
     assert d.n_features == 8 and d.x.shape == (20, 8)
-    seqs = tt.data.IMDB(root, booleanize=False, num_words=8)
+    seqs = tt.datasets.IMDB(root, booleanize=False, num_words=8)
     assert seqs.x is None and seqs[0][0].tolist() == ref[0]
 
 
@@ -306,14 +306,14 @@ def test_reuters_keeps_the_most_frequent_training_topics(fake_keras):
     np.random.RandomState(113).shuffle(perm)
     y = labels[perm]
     top = sorted(sorted(range(4), key=lambda c: (-int((y[:32] == c).sum()), c))[:2])
-    d = tt.data.Reuters(root, download=True, top_classes=2, num_words=8)
-    te = tt.data.Reuters(root, train=False, top_classes=2, num_words=8)
+    d = tt.datasets.Reuters(root, download=True, top_classes=2, num_words=8)
+    te = tt.datasets.Reuters(root, train=False, top_classes=2, num_words=8)
     assert d.topics == top and d.classes == [f"topic {t}" for t in top]
     keep = [i for i in range(32) if y[i] in top]
     assert d.targets.tolist() == [top.index(y[i]) for i in keep]
     assert [d.sequence(k).tolist() for k in range(len(keep))] == _keras_reference([docs[perm[i]] for i in keep], 8)
     assert len(te) == sum(1 for i in range(32, 40) if y[i] in top)
-    assert len(tt.data.Reuters(root, top_classes=None, num_words=8)) == 32
+    assert len(tt.datasets.Reuters(root, top_classes=None, num_words=8)) == 32
 
 
 # ---------------------------------------------------------------------- images (torchvision)
@@ -329,24 +329,24 @@ def test_boolean_image_dataset_thresholds_and_paper_split(monkeypatch, tmp_path)
             self.classes = [str(c) for c in range(5)]
 
     monkeypatch.setattr(tvd, "MNIST", FakeMNIST)
-    d = tt.data.BooleanImageDataset("mnist", tmp_path)
+    d = tt.datasets.BooleanImageDataset("mnist", tmp_path)
     assert d.x.shape == (50, 1, 4, 4) and torch.equal(d.x[:, 0], d.data > 75)
-    flat = tt.data.BooleanImageDataset("mnist", tmp_path, train=False, flatten=True, threshold=200)
+    flat = tt.datasets.BooleanImageDataset("mnist", tmp_path, train=False, flatten=True, threshold=200)
     assert flat.x.shape == (20, 16) and torch.equal(flat.x, flat.data.reshape(20, -1) > 200)
-    tr = tt.data.BooleanImageDataset("mnist", tmp_path, split="paper")
-    te = tt.data.BooleanImageDataset("mnist", tmp_path, split="paper", train=False)
+    tr = tt.datasets.BooleanImageDataset("mnist", tmp_path, split="paper")
+    te = tt.datasets.BooleanImageDataset("mnist", tmp_path, split="paper", train=False)
     assert len(tr) == 55 and len(te) == 15 and torch.bincount(te.targets).tolist() == [3] * 5
     with pytest.raises(ValueError, match="name must be one of"):
-        tt.data.BooleanImageDataset("svhn", tmp_path)
+        tt.datasets.BooleanImageDataset("svhn", tmp_path)
 
 
 # ---------------------------------------------------------------------- real downloads (opt-in)
 @pytest.mark.skipif(os.environ.get("TORCHTSETLIN_NETWORK_TESTS") != "1",
                     reason="set TORCHTSETLIN_NETWORK_TESTS=1 to download the real datasets")
 def test_real_downloads(tmp_path):
-    assert len(tt.data.PhishingWebsites(tmp_path, download=True)) == 8844
-    assert tt.data.BayesianNetworkDataset("hailfinder", "WindFieldMt", tmp_path, download=True).x.shape == (8000, 221)
-    assert len(tt.data.Reuters(tmp_path, download=True)) == 7627
+    assert len(tt.datasets.PhishingWebsites(tmp_path, download=True)) == 8844
+    assert tt.datasets.BayesianNetworkDataset("hailfinder", "WindFieldMt", tmp_path, download=True).x.shape == (8000, 221)
+    assert len(tt.datasets.Reuters(tmp_path, download=True)) == 7627
 
 
 # ---------------------------------------------------------------------- encoder= argument
@@ -367,7 +367,7 @@ def test_tabular_encoder_takes_numeric_columns_and_keeps_categories_one_hot(fake
 
 
 def test_all_categorical_tables_give_the_encoder_the_codes(toy_network):
-    d = tt.data.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=300,
+    d = tt.datasets.BayesianNetworkDataset("toy", "C", toy_network, download=True, n_samples=300,
                                        encoder=tt.data.BitPlaneEncoder(2))
     assert d.x.shape == (len(d), 3 * 2) and d.feature_names[:2] == ["A#0", "A#1"]
     assert torch.equal(d.x, tt.data.BitPlaneEncoder(2)(d.data))
@@ -376,15 +376,15 @@ def test_all_categorical_tables_give_the_encoder_the_codes(toy_network):
 def test_text_encoder_gets_padded_word_indices(fake_keras):
     root, _, _ = fake_keras
     hv = tt.data.HypervectorEncoder(8, dim=64, n_bits=4)
-    d = tt.data.IMDB(root, download=True, num_words=8, encoder=hv)
+    d = tt.datasets.IMDB(root, download=True, num_words=8, encoder=hv)
     padded = torch.full((len(d), max(len(d.sequence(i)) for i in range(len(d)))), -1)
     for i in range(len(d)):
         padded[i, : len(d.sequence(i))] = d.sequence(i)
     assert d.x.shape == (20, 64) and d.n_features == 64 and torch.equal(d.x, hv(padded))
-    r = tt.data.Reuters(root, train=False, download=True, top_classes=2, num_words=8, encoder=hv)
+    r = tt.datasets.Reuters(root, train=False, download=True, top_classes=2, num_words=8, encoder=hv)
     assert r.x.shape[1] == 64
     with pytest.raises(TypeError, match="Boolean"):
-        tt.data.IMDB(root, num_words=8, encoder=lambda t: t.float() * 3)
+        tt.datasets.IMDB(root, num_words=8, encoder=lambda t: t.float() * 3)
 
 
 def test_image_encoder_is_fitted_on_the_training_images(monkeypatch, tmp_path):
@@ -400,10 +400,10 @@ def test_image_encoder_is_fitted_on_the_training_images(monkeypatch, tmp_path):
 
     monkeypatch.setattr(tvd, "MNIST", FakeMNIST)
     enc = tt.data.ThermometerEncoder(2, flatten=True)  # quantile thresholds: needs a fit
-    te = tt.data.BooleanImageDataset("mnist", tmp_path, train=False, encoder=enc)
+    te = tt.datasets.BooleanImageDataset("mnist", tmp_path, train=False, encoder=enc)
     train_images = FakeMNIST(None, True, False).data.unsqueeze(1).float() / 255
     ref = tt.data.ThermometerEncoder(2, flatten=True).fit(train_images)
     assert torch.equal(te.encoder.thresholds, ref.thresholds)
     assert torch.equal(te.x, ref(te.data.unsqueeze(1).float() / 255)) and te.x.shape == (20, 32)
-    agt = tt.data.BooleanImageDataset("mnist", tmp_path, encoder=tt.data.AdaptiveThresholdEncoder(3, 0.0))
+    agt = tt.datasets.BooleanImageDataset("mnist", tmp_path, encoder=tt.data.AdaptiveThresholdEncoder(3, 0.0))
     assert agt.x.shape == (50, 1, 4, 4) and agt.x.dtype == torch.bool

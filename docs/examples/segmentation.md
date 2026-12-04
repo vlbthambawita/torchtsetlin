@@ -8,7 +8,7 @@ and the [segmentation guide](../guides/segmentation.md) for the API.
 
 ## The task
 
-`tt.data.make_scenes` generates CamVid-like street scenes: a wavy horizon, a large contiguous
+`tt.datasets.make_scenes` generates CamVid-like street scenes: a wavy horizon, a large contiguous
 sky, buildings standing on the horizon, trees and a road — with per-class texture (window
 grids, foliage noise, lane markings) and a global illumination jitter, so the classes are not
 separable by colour alone. Class frequencies are heavily imbalanced, as in CamVid
@@ -18,7 +18,7 @@ separable by colour alone. Class frequencies are heavily imbalanced, as in CamVi
 import torch, torchtsetlin as tt
 
 tt.seed_everything(0)
-rgb, labels = tt.data.make_scenes(300, 32, seed=0)          # (300, 3, 32, 32), (300, 32, 32)
+rgb, labels = tt.datasets.make_scenes(300, 32, seed=0)          # (300, 3, 32, 32), (300, 32, 32)
 enc = tt.data.ColorThermometerEncoder(n_bits=4, value_range=(0.0, 1.0))
 x = enc(rgb).float()                                        # (300, 12, 32, 32) Boolean
 
@@ -26,7 +26,7 @@ model = tt.SegmentationTsetlinMachine(
     4, n_clauses=300, T=60, s=10.0, patch_size=3,
     position_encoding=8, weighted=True, n_states=100,
 ).to("cuda")
-model.class_names = list(tt.data.SCENE_CLASSES)
+model.class_names = list(tt.datasets.SCENE_CLASSES)
 
 trainer = tt.Trainer(model, device="cuda", batch_size=8)
 trainer.fit((x[:220], labels[:220]), epochs=8)
@@ -94,11 +94,11 @@ of pixel (19, 12) is set".
 
 ## A shape task for tests
 
-`tt.data.make_segmentation_shapes` is the fast toy used by the test suite: solid discs
+`tt.datasets.make_segmentation_shapes` is the fast toy used by the test suite: solid discs
 (class 1) and rings (class 2) on a Boolean background. A ring's *interior* is background
 pixels labelled class 2, so the classes are only separable from the neighbourhood — a
 per-pixel lookup cannot solve it.
 
 ```python
-x, y = tt.data.make_segmentation_shapes(120, size=16, seed=0)   # (120, 1, 16, 16), (120, 16, 16)
+x, y = tt.datasets.make_segmentation_shapes(120, size=16, seed=0)   # (120, 1, 16, 16), (120, 16, 16)
 ```

@@ -39,7 +39,7 @@ Four layers, from the bottom up:
    learning loop (input coercion, lazy init, chunking, dropout masks, feedback accumulation, commit).
 3. **`models/{classifier,coalesced,regression,conv,segmentation}.py`** — concrete variants that only supply
    an *output layer* and a *feedback policy* via hooks.
-4. **`train/`, `metrics.py`, `interpret.py`, `viz.py`, `data/`** — Keras-style `Trainer` + callbacks,
+4. **`train/`, `metrics.py`, `interpret.py`, `viz.py`, `data/`, `datasets/`** — Keras-style `Trainer` + callbacks,
    metrics, rule/importance extraction, matplotlib plots, and Booleanization encoders/datasets.
 
 ### The learning state
@@ -237,7 +237,15 @@ do not reuse them after the call.
   examples bit for bit against a per-example port of Tsetlin.jl (`tests/fuzzy_reference.py`)
   through two seams, `model._uniform` and `_commit(acc, forget_uniform=)`; the test uses
   powers of two for `T` and `s` so float32 and float64 agree on every draw.
-- **Benchmark datasets download once** (`data/benchmarks.py`, issue #54). Every raw file has a
+- **`datasets/` holds the datasets, `data/` the operations on data** (since 0.9, user decision
+  2026-12-05). Generators (`datasets/synthetic.py`) and torchvision loaders
+  (`datasets/loaders.py`) moved out of `data/datasets.py`, which re-exports them at its bottom so
+  `tt.data.make_noisy_xor` etc. keep working (`tests/test_package.py` pins that they are the same
+  objects). The two packages import each other: `datasets/*` must import from the submodules
+  (`..data.encoders`, `..data.splits`), never from `..data` itself. Docs and examples use
+  `tt.datasets.`; the notebooks keep `tt.data.` because Colab installs the PyPI release. New
+  dataset classes go to `tt.datasets` only.
+- **Benchmark datasets download once** (`datasets/benchmarks.py`, issue #54). Every raw file has a
   pinned SHA-256 (`resources`, `NETWORKS`); a changed upstream file must fail loudly, never be
   re-pinned silently. The parsed data is cached in `root/<Name>/processed/*_v1.pt` and loaded with
   `weights_only=True`: bump the `_v1` suffix whenever the processed format or the processing

@@ -18,8 +18,8 @@ import torch, torchtsetlin as tt
 
 tt.seed_everything(0)
 device = "cuda" if torch.cuda.is_available() else "cpu"
-x_train, y_train = tt.data.make_shapes(2000, size=12, seed=0)   # (N, 1, 12, 12) Boolean
-x_test, y_test = tt.data.make_shapes(1000, size=12, seed=1)
+x_train, y_train = tt.datasets.make_shapes(2000, size=12, seed=0)   # (N, 1, 12, 12) Boolean
+x_test, y_test = tt.datasets.make_shapes(1000, size=12, seed=1)
 
 model = tt.ConvTsetlinMachine(2, n_clauses=40, T=15, s=3.9, patch_size=3,
                               position_encoding=False, n_states=100)
@@ -120,8 +120,8 @@ tells them apart.
 ```python
 import torch, torchtsetlin as tt
 
-x_train, y_train = tt.data.make_3d_shapes(2000, size=(8, 12, 12), seed=0)  # (N, 1, 8, 12, 12)
-x_test, y_test = tt.data.make_3d_shapes(1000, size=(8, 12, 12), seed=1)
+x_train, y_train = tt.datasets.make_3d_shapes(2000, size=(8, 12, 12), seed=0)  # (N, 1, 8, 12, 12)
+x_test, y_test = tt.datasets.make_3d_shapes(1000, size=(8, 12, 12), seed=1)
 
 model = tt.Conv3dTsetlinMachine(2, n_clauses=20, T=15, s=10, patch_size=3,
                                 position_encoding=False, n_states=100)

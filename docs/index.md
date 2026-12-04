@@ -15,8 +15,8 @@ training and evaluation loops, metrics, rule extraction, feature importance and 
 ```python
 import torchtsetlin as tt
 
-x_train, y_train = tt.data.make_noisy_xor(5000, noise=0.4)          # Boolean features, int labels
-x_test, y_test = tt.data.make_noisy_xor(2000, noise=0.0, seed=1)
+x_train, y_train = tt.datasets.make_noisy_xor(5000, noise=0.4)          # Boolean features, int labels
+x_test, y_test = tt.datasets.make_noisy_xor(2000, noise=0.0, seed=1)
 
 model = tt.TsetlinMachine(n_features=12, n_classes=2, n_clauses=20, T=15, s=3.9).to("cuda")
 

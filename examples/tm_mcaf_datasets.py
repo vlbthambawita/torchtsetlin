@@ -28,16 +28,16 @@ PAPER = {  # category: (C, T, s)
 def datasets():
     """name -> (category, factory(train: bool))."""
     out = {}
-    for net, targets in tt.data.BayesianNetworkDataset.PAPER_TARGETS.items():
+    for net, targets in tt.datasets.BayesianNetworkDataset.PAPER_TARGETS.items():
         for t in targets:
-            out[f"{net}:{t}"] = ("bayesian", lambda train, net=net, t=t, **kw: tt.data.BayesianNetworkDataset(net, t, train=train, **kw))
-    for name, cls in (("higgs", tt.data.HIGGS), ("electricity", tt.data.Electricity),
-                      ("magic", tt.data.MagicTelescope), ("phishing", tt.data.PhishingWebsites)):
+            out[f"{net}:{t}"] = ("bayesian", lambda train, net=net, t=t, **kw: tt.datasets.BayesianNetworkDataset(net, t, train=train, **kw))
+    for name, cls in (("higgs", tt.datasets.HIGGS), ("electricity", tt.datasets.Electricity),
+                      ("magic", tt.datasets.MagicTelescope), ("phishing", tt.datasets.PhishingWebsites)):
         out[name] = ("tabular", lambda train, cls=cls, **kw: cls(train=train, **kw))
     for name in ("mnist", "fashion-mnist", "kmnist"):
-        out[name] = ("image", lambda train, name=name, **kw: tt.data.BooleanImageDataset(name, train=train, flatten=True, **kw))
-    out["imdb"] = ("text", lambda train, **kw: tt.data.IMDB(train=train, **kw))
-    out["reuters"] = ("text", lambda train, **kw: tt.data.Reuters(train=train, **kw))
+        out[name] = ("image", lambda train, name=name, **kw: tt.datasets.BooleanImageDataset(name, train=train, flatten=True, **kw))
+    out["imdb"] = ("text", lambda train, **kw: tt.datasets.IMDB(train=train, **kw))
+    out["reuters"] = ("text", lambda train, **kw: tt.datasets.Reuters(train=train, **kw))
     return out
 
 
