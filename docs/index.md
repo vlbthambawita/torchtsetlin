@@ -50,6 +50,7 @@ print(model.rules()[:3])                        # ['IF x0 AND NOT x1 THEN 1', ..
 ## Where to go next
 
 * [Installation](getting-started/installation.md) and the [quick start](getting-started/quickstart.md).
+* [Preparing data](getting-started/data.md) — ready-made datasets and Booleanizing your own.
 * [How a Tsetlin machine learns](concepts/tsetlin-machine.md) — the algorithm, in the vocabulary of the book *An Introduction to Tsetlin Machines*.
 * [Why it learns what it learns](concepts/why-it-learns.md) — the book's Markov-chain analysis: what `s`, `n_states` and `T` do to the learned clauses.
 * [Batched vs sequential feedback](concepts/batching.md) — what `model.update` does with a mini-batch and how to choose a batch size.

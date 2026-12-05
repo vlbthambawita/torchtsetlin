@@ -8,7 +8,8 @@ Tsetlin machine paper: 12 Boolean features of which only the first two matter
 
 Inputs must be **Boolean** (`torch.bool`, or anything that casts to it: 0/1 integers, floats,
 NumPy arrays). Continuous or categorical data is *Booleanized* first — see
-[Booleanization](../concepts/booleanization.md). Labels are integers `0..n_classes-1`.
+[Preparing data](data.md) for the workflow with your own data. Labels are integers
+`0..n_classes-1`.
 
 ```python
 import torch, torchtsetlin as tt
@@ -86,5 +87,5 @@ for rule in model.rules()[:5]:
 print(tt.interpret.explain(model, x_test[0]))
 ```
 
-Continue with [choosing a device](devices.md), the [training guide](../guides/training.md)
-or the [interpretability guide](../guides/interpretability.md).
+Continue with [preparing your own data](data.md), [choosing a device](devices.md), the
+[training guide](../guides/training.md) or the [interpretability guide](../guides/interpretability.md).
