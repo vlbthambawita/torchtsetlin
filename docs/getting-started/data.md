@@ -32,7 +32,7 @@ xi, yi = tt.datasets.make_2d_noisy_xor(2000, size=4)         # (2000, 1, 4, 4) i
 ```
 
 **Benchmark datasets** follow the torchvision pattern: `download=True` fetches the files
-once, later uses read the local cache. They arrive Booleanized, with readable feature names:
+once, later uses read the local cache.
 
 ```python
 train = tt.datasets.MagicTelescope(root="./data", train=True, download=True)
@@ -40,8 +40,63 @@ test = tt.datasets.MagicTelescope(root="./data", train=False)
 
 x_train, y_train = train.tensors()        # (15216, 100) bool, (15216,) long
 train.n_features, train.n_classes         # 100, 2
-train.feature_names[0]                    # 'fLength in [-inf, 19.16)'
 ```
+
+These two lines already Booleanize. The raw table has 10 numeric columns
+(`train.data`, `(15216, 10)` floats), and the loader applies the encoding of the paper the
+benchmark comes from: every column is cut into 10 equal-frequency bins and each bin becomes
+one Boolean, so 10 columns give 100 features.
+
+```python
+train.feature_names[:2]     # ['fLength in [-inf, 19.16)', 'fLength in [19.16, 22.32)']
+train.encoder               # the fitted QuantileOneHotEncoder
+```
+
+The bin edges are computed on the training split and reused for `train=False`, so a bit
+means the same thing in both splits. Every benchmark dataset works this way, each with its
+own default (thresholded pixels for the image datasets, word-presence bits for the text
+ones); the [benchmark datasets guide](../guides/datasets.md) lists them.
+
+### Default encoding or your own?
+
+You have three options, from least to most control:
+
+```python
+D = tt.datasets.MagicTelescope
+
+D(root)                                              # 1. default: 10 quantile bins, one-hot
+D(root, n_bins=20)                                   #    same encoding, finer: (15216, 200)
+D(root, encoder=tt.data.ThermometerEncoder(8))       # 2. your encoder:     (15216, 80)
+D(root, booleanize=False)                            # 3. raw floats:       (15216, 10)
+```
+
+| | Default (`encoder=None`) | Your own (`encoder=...`) | Raw (`booleanize=False`) |
+|---|---|---|---|
+| What `x` holds | the published encoding | the output of your encoder | the unencoded values |
+| Who fits it | the loader, on the training split | the loader fits a **copy** of your encoder on the training split | you, on `train.x` |
+| Feature names | `"fLength in [19.16, 22.32)"` | from your encoder, e.g. `"fLength>=19.56"` | the column names |
+| Same input as the published benchmark | yes (the paper's preprocessing) | no, the representation changed | no |
+| Use it for | reproducing a benchmark, a first baseline | testing whether another encoding learns better or reads better | encodings a single encoder cannot express, e.g. a different one per column |
+
+The encoding changes what a clause can say. With the default one-hot bins, a literal is one
+interval (`fLength in [19.16, 22.32)`), and a wider range needs several negated literals.
+With a thermometer, a literal is an inequality (`fLength>=19.56`), and any range is two
+literals. Neither is better in general: it is a modelling decision, which is why it is
+exposed.
+
+With `encoder=`, pass the **same** encoder to both splits. The loader fits its own copy on
+the training split each time, so both splits get identical thresholds and your object stays
+unfitted:
+
+```python
+enc = tt.data.ThermometerEncoder(8)
+train = D(root, encoder=enc)
+test = D(root, train=False, encoder=enc)      # thresholds from the training split
+train.encoder.is_fitted, enc.is_fitted        # (True, False)
+```
+
+With `booleanize=False` nothing is fitted for you: fit your encoder on the training split's
+`x` and apply it to both, exactly as in step 2 below.
 
 **Image loaders** Booleanize a torchvision dataset into memory (they need the `vision` extra):
 
@@ -50,8 +105,8 @@ x_train, y_train = tt.datasets.load_mnist_boolean("./data", train=True)         
 x_flat, _ = tt.datasets.load_mnist_boolean("./data", train=True, flatten=True)          # (60000, 784)
 ```
 
-The [benchmark datasets guide](../guides/datasets.md) lists every dataset, its default encoding
-and how to swap the encoding with `encoder=`.
+`load_mnist_boolean` thresholds at `pixel > 0.3` by default and takes `encoder=` or
+`threshold=` in the same way.
 
 ## 2. Your own data: encode it with `tt.data`
 
