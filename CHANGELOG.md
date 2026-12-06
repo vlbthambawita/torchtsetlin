@@ -22,6 +22,31 @@ and `Trainer.fit((x, y))` accepted them and failed later with an `IndexError` in
 an epoch (torch 2.10's `TensorDataset` check cannot fire). Both now raise `ValueError` naming
 the two lengths, before any update.
 
+**Changed: unknown categories are an error** (issue #56). `OneHotEncoder` clamped category
+codes into the fitted range, so a category that was not in the training data set the bit of
+the **last** real category (a negative code the first), and `QuantileOneHotEncoder` did the
+same for its categorical columns. Both now take `handle_unknown`: `"error"` (the default)
+raises `ValueError` naming the column, the code and the known range (on CUDA a device-side
+assertion, reported as a CUDA error); `"ignore"` sets no bit for that column
+(`QuantileOneHotEncoder.bins` returns `-1`). The clamp is gone. **This breaks code that
+encodes unseen categories**: it ran with a wrong bit before and raises now; pass
+`handle_unknown="ignore"` to keep it running. Codes inside the fitted range encode as before,
+and binned columns are unaffected.
+
+**Changed: encoders check the feature count** (issue #61). Encoding data with another number
+of columns than the encoder was fitted on raised a broadcast `RuntimeError` or an
+`IndexError`, or gave a wrong encoding without any error: a `ThermometerEncoder` fitted on
+one column applied that column's thresholds to a table of any width, and `OneHotEncoder`
+dropped extra columns. `ThermometerEncoder`, `OneHotEncoder` and `QuantileOneHotEncoder` now
+raise `ValueError` naming both counts. One row of thresholds that does not come from data
+(`thresholds=`, or `"uniform"` with a `value_range`) is still shared by all features.
+
+**Fix: `ThermometerEncoder.fit` rejects `NaN`** (issue #58). A single `NaN` in a column gave
+`NaN` thresholds, and every bit of that column was then `False` for every row, without an
+error. `fit` (and `thermometer_thresholds`) now raise `ValueError` naming the column, as
+`QuantileOneHotEncoder` does. `"uniform"` with a `value_range` does not read the data and is
+unchanged.
+
 ## 0.9.0 (2026-12-05)
 
 **New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to

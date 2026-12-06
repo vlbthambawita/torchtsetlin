@@ -8,7 +8,7 @@ alias of ``forward``; ``fit_transform`` chains both).
 
 from __future__ import annotations
 
-from typing import Iterable, List, Optional, Sequence, Union
+from typing import Iterable, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import torch
@@ -32,6 +32,34 @@ __all__ = [
     "Flatten",
     "thermometer_thresholds",
 ]
+
+
+_UNKNOWN = ("error", "ignore")
+
+
+def _check_feature_count(who: str, fitted: int, x: Tensor) -> None:
+    """``x`` must be ``(N, fitted)`` (issue #61)."""
+    if x.dim() != 2:
+        raise ValueError(f"{who} expects (N, F) input, got shape {tuple(x.shape)}")
+    if x.shape[1] != fitted:
+        raise ValueError(f"{who} was fitted on {fitted} features, got {x.shape[1]}")
+
+
+def _reject_unknown(who: str, bad: Tensor, codes: Tensor, n_categories: Tensor) -> None:
+    """Raise for a category code outside ``[0, n_categories)`` (issue #56). ``bad`` and
+    ``codes`` are ``(N, F)``; ``n_categories`` holds one count per column. On CUDA the check
+    is a device-side assertion, so encoding does not synchronise with the host."""
+    hint = f"{who}: a category code is outside the fitted categories (handle_unknown='ignore' gives it no bit)"
+    if bad.is_cuda:
+        torch._assert_async(~bad.any(), hint)
+        return
+    if bool(bad.any()):
+        row, col = (int(v) for v in bad.nonzero()[0])
+        raise ValueError(
+            f"{who}: unknown category {int(codes[row, col])} in column {col} (row {row}); the encoder "
+            f"knows the codes 0..{int(n_categories[col]) - 1}. Pass handle_unknown='ignore' to give "
+            "unknown categories no bit."
+        )
 
 
 class BooleanEncoder(nn.Module):
@@ -119,6 +147,15 @@ def thermometer_thresholds(
     """
     x = x.to(torch.float32)
     Fn = x.shape[1]
+    if strategy not in ("quantile", "uniform", "unique"):
+        raise ValueError("strategy must be 'quantile', 'uniform' or 'unique'")
+    if not (strategy == "uniform" and value_range is not None):  # the thresholds come from the data
+        nan = torch.isnan(x).any(dim=0)
+        if bool(nan.any()):  # issue #58: NaN thresholds switch the whole column off
+            raise ValueError(
+                f"ThermometerEncoder does not accept NaN (column {int(nan.nonzero()[0])}): "
+                "drop or impute missing values first"
+            )
     if strategy == "uniform":
         if value_range is not None:
             lo = torch.full((Fn,), float(value_range[0]), device=x.device)
@@ -177,6 +214,7 @@ class ThermometerEncoder(BooleanEncoder):
         self.strategy = strategy
         self.value_range = tuple(value_range) if value_range is not None else None
         self.flatten = bool(flatten)
+        self._fitted_on_data = False  # thresholds computed from data belong to those features
         if thresholds is not None:
             self.register_buffer("thresholds", torch.as_tensor(thresholds, dtype=torch.float32))
         else:
@@ -195,6 +233,8 @@ class ThermometerEncoder(BooleanEncoder):
         x = self._as_float(x)
         x2 = x.reshape(x.shape[0], -1)
         self.thresholds = thermometer_thresholds(x2, self.n_bits, self.strategy, self.value_range)
+        # "uniform" with a value_range does not look at the data: every feature has the same row
+        self._fitted_on_data = not (self.strategy == "uniform" and self.value_range is not None)
         return self
 
     def forward(self, x) -> Tensor:
@@ -209,7 +249,12 @@ class ThermometerEncoder(BooleanEncoder):
             else:
                 raise RuntimeError("ThermometerEncoder must be fitted first (call .fit(x)).")
         thr = self.thresholds
-        if thr.shape[0] == 1 and x2.shape[1] != 1:
+        if thr.shape[0] != x2.shape[1]:
+            # one row of thresholds that does not come from data (thresholds=, a value_range, a
+            # checkpoint) is shared by all features; thresholds fitted on data belong to exactly
+            # the features they were fitted on (issue #61)
+            if thr.shape[0] != 1 or getattr(self, "_fitted_on_data", False):
+                raise ValueError(f"ThermometerEncoder was fitted on {thr.shape[0]} features, got {x2.shape[1]}")
             thr = thr.expand(x2.shape[1], -1)
         out = x2.unsqueeze(2) >= thr.unsqueeze(0)  # (N, F, bits)
         if self.flatten:
@@ -236,10 +281,22 @@ class ThermometerEncoder(BooleanEncoder):
 
 class OneHotEncoder(BooleanEncoder):
     """One Boolean per category value per column. Categories are integers (fit records the
-    number of categories per column, or pass ``n_categories``)."""
+    number of categories per column, or pass ``n_categories``).
 
-    def __init__(self, n_categories: Optional[Sequence[int]] = None) -> None:
+    Args:
+        n_categories: categories per column; by default ``max + 1`` of the training codes.
+        handle_unknown: what a code outside ``[0, n_categories)`` does when encoding.
+            ``"error"`` (default) raises ``ValueError`` (on CUDA: a device-side assertion,
+            reported as a CUDA error). ``"ignore"`` sets no bit in that column's block.
+
+    Input: ``(N, F)`` integer codes. Output: ``(N, sum of categories)`` Boolean.
+    """
+
+    def __init__(self, n_categories: Optional[Sequence[int]] = None, handle_unknown: str = "error") -> None:
         super().__init__()
+        if handle_unknown not in _UNKNOWN:
+            raise ValueError("handle_unknown must be 'error' or 'ignore'")
+        self.handle_unknown = handle_unknown
         self.register_buffer(
             "n_categories",
             torch.as_tensor(list(n_categories), dtype=torch.long) if n_categories else torch.empty(0, dtype=torch.long),
@@ -254,7 +311,14 @@ class OneHotEncoder(BooleanEncoder):
         x = as_long_tensor(x, device=self.device)
         if self.n_categories.numel() == 0:
             raise RuntimeError("OneHotEncoder must be fitted first")
-        outs = [TF.one_hot(x[:, i].clamp(0, int(n) - 1), int(n)).bool() for i, n in enumerate(self.n_categories)]
+        _check_feature_count("OneHotEncoder", self.n_categories.numel(), x)
+        bad = (x < 0) | (x >= self.n_categories.unsqueeze(0))
+        if getattr(self, "handle_unknown", "error") == "error":
+            _reject_unknown("OneHotEncoder", bad, x, self.n_categories)
+        outs = [
+            TF.one_hot(x[:, i].clamp(0, int(n) - 1), int(n)).bool() & ~bad[:, i : i + 1]
+            for i, n in enumerate(self.n_categories)
+        ]
         return torch.cat(outs, dim=1)
 
     def output_size(self, n_inputs: int) -> int:
@@ -285,6 +349,11 @@ class QuantileOneHotEncoder(BooleanEncoder):
             category codes; they are one-hot encoded without binning.
         n_categories: categories per categorical column (in column order); by default
             ``max + 1`` of the training codes.
+        handle_unknown: what a code outside ``[0, n_categories)`` of a categorical column
+            does when encoding. ``"error"`` (default) raises ``ValueError`` (on CUDA: a
+            device-side assertion, reported as a CUDA error). ``"ignore"`` sets no bit for
+            that column (:meth:`bins` returns ``-1``). Binned columns are not affected:
+            a value outside the training range belongs to the first or last bin.
 
     Input: ``(N, F)`` floats (categorical columns as codes, no ``NaN``).
     Output: ``(N, sum of bins per column)`` Boolean.
@@ -299,10 +368,14 @@ class QuantileOneHotEncoder(BooleanEncoder):
         n_bins: int = 10,
         categorical: Optional[Union[Sequence[bool], Sequence[int], Tensor]] = None,
         n_categories: Optional[Sequence[int]] = None,
+        handle_unknown: str = "error",
     ) -> None:
         super().__init__()
         if n_bins < 2:
             raise ValueError("n_bins must be at least 2")
+        if handle_unknown not in _UNKNOWN:
+            raise ValueError("handle_unknown must be 'error' or 'ignore'")
+        self.handle_unknown = handle_unknown
         self.n_bins = int(n_bins)
         self._categorical_arg = categorical
         self._n_categories_arg = list(n_categories) if n_categories is not None else None
@@ -352,21 +425,31 @@ class QuantileOneHotEncoder(BooleanEncoder):
         self.edges, self.n_out, self.categorical = edges, n_out, cat
         return self
 
-    def bins(self, x) -> Tensor:
-        """Bin (or category) index of every value, ``(N, F)`` long."""
+    def _bins(self, x) -> Tuple[Tensor, Tensor]:
+        """Bin (or category) index ``(N, F)`` and the mask of unknown categories."""
         if not self.is_fitted:
             raise RuntimeError("QuantileOneHotEncoder must be fitted first (call .fit(x)).")
         x = self._as_float(x)
+        _check_feature_count("QuantileOneHotEncoder", self.n_out.numel(), x)
         b = (x.unsqueeze(2) >= self.edges.unsqueeze(0)).sum(dim=2)
-        codes = x.round().long().clamp(min=0)
-        codes = torch.minimum(codes, (self.n_out - 1).unsqueeze(0))
-        return torch.where(self.categorical.unsqueeze(0), codes, b)
+        codes = x.round().long()
+        bad = self.categorical.unsqueeze(0) & ((codes < 0) | (codes >= self.n_out.unsqueeze(0)))
+        if getattr(self, "handle_unknown", "error") == "error":
+            _reject_unknown("QuantileOneHotEncoder", bad, codes, self.n_out)
+        return torch.where(self.categorical.unsqueeze(0), codes, b), bad
+
+    def bins(self, x) -> Tensor:
+        """Bin (or category) index of every value, ``(N, F)`` long. An unknown category is
+        ``-1`` with ``handle_unknown="ignore"``."""
+        b, bad = self._bins(x)
+        return b.masked_fill(bad, -1)
 
     def forward(self, x) -> Tensor:
-        b = self.bins(x)
+        b, bad = self._bins(x)
         offsets = torch.cumsum(self.n_out, 0) - self.n_out
         out = torch.zeros(b.shape[0], int(self.n_out.sum()), dtype=torch.bool, device=b.device)
-        out.scatter_(1, b + offsets.unsqueeze(0), True)
+        # an unknown category writes False into its own block (any slot of it)
+        out.scatter_(1, b.masked_fill(bad, 0) + offsets.unsqueeze(0), ~bad)
         return out
 
     def output_size(self, n_inputs: int) -> int:

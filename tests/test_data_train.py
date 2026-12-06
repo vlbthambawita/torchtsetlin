@@ -182,6 +182,118 @@ def test_encoder_checkpoints_that_do_not_fit_are_refused():
     assert not blank.is_fitted
 
 
+def test_one_hot_rejects_unknown_categories_by_default():
+    # issue #56: 5 used to light the last category and -1 the first
+    enc = tt.data.OneHotEncoder().fit(torch.tensor([[0, 1], [1, 0], [2, 1]]))
+    assert enc(torch.tensor([[2, 1]])).int().tolist() == [[0, 0, 1, 0, 1]]  # in range: unchanged
+    with pytest.raises(ValueError, match=r"unknown category 5 in column 0 \(row 1\).*0\.\.2"):
+        enc(torch.tensor([[0, 0], [5, 1]]))
+    with pytest.raises(ValueError, match="unknown category -1 in column 1"):
+        enc(torch.tensor([[0, -1]]))
+    with pytest.raises(ValueError, match="handle_unknown"):
+        tt.data.OneHotEncoder(handle_unknown="clamp")
+
+
+def test_one_hot_ignore_gives_unknown_categories_no_bit(device):
+    enc = tt.data.OneHotEncoder(n_categories=[3, 2], handle_unknown="ignore").to(device)
+    x = torch.tensor([[5, 1], [-1, 0], [2, 7]], device=device)
+    assert enc(x).int().tolist() == [[0, 0, 0, 0, 1], [0, 0, 0, 1, 0], [0, 0, 1, 0, 0]]
+
+
+def test_quantile_one_hot_unknown_categories():
+    x = torch.tensor([[0.1, 0], [0.5, 2], [0.9, 1], [0.3, 1]])
+    new = torch.tensor([[0.2, 5.0], [0.7, -1.0], [99.0, 1.0]])  # 99.0: a binned column has no unknowns
+    enc = tt.data.QuantileOneHotEncoder(2, categorical=[False, True]).fit(x)
+    assert enc(x).sum(dim=1).tolist() == [2, 2, 2, 2]
+    with pytest.raises(ValueError, match="unknown category 5 in column 1"):
+        enc(new)
+    with pytest.raises(ValueError, match="unknown category 5 in column 1"):
+        enc.bins(new)
+    ig = tt.data.QuantileOneHotEncoder(2, categorical=[False, True], handle_unknown="ignore").fit(x)
+    assert ig(new).int().tolist() == [[1, 0, 0, 0, 0], [0, 1, 0, 0, 0], [0, 1, 0, 1, 0]]
+    assert ig.bins(new).tolist() == [[0, -1], [1, -1], [1, 1]]
+    assert torch.equal(ig(x), enc(x))
+    with pytest.raises(ValueError, match="handle_unknown"):
+        tt.data.QuantileOneHotEncoder(2, handle_unknown="clamp")
+
+
+def test_unknown_categories_on_cuda_fail_a_device_side_assertion():
+    if not torch.cuda.is_available():
+        pytest.skip("needs CUDA")
+    import subprocess
+    import sys
+
+    # a failed device-side assertion poisons the CUDA context: run it in its own process
+    code = (
+        "import torch, torchtsetlin as tt\n"
+        "enc = tt.data.OneHotEncoder(n_categories=[3]).cuda()\n"
+        "enc(torch.tensor([[1]], device='cuda')); torch.cuda.synchronize(); print('in-range ok')\n"
+        "enc(torch.tensor([[5]], device='cuda')); torch.cuda.synchronize(); print('NOT REACHED')\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    assert "in-range ok" in out.stdout and "NOT REACHED" not in out.stdout
+    assert out.returncode != 0
+
+
+def test_encoders_check_the_feature_count():
+    # issue #61: a broadcast error, an IndexError, or silently a wrong encoding
+    x = torch.rand(20, 3)
+    th = tt.data.ThermometerEncoder(2).fit(x)
+    with pytest.raises(ValueError, match="ThermometerEncoder was fitted on 3 features, got 4"):
+        th(torch.rand(5, 4))
+    one = tt.data.ThermometerEncoder(2).fit(x[:, :1])
+    with pytest.raises(ValueError, match="fitted on 1 features, got 4"):
+        one(torch.rand(5, 4))
+    # thresholds from a value_range do not depend on the data: one row serves any width
+    lazy = tt.data.ThermometerEncoder(2, strategy="uniform", value_range=(0, 3))
+    assert lazy(x[:, :1]).shape == (20, 2)
+    assert lazy(torch.tensor([[0.5, 1.5, 2.5]])).int().tolist() == [[0, 0, 1, 0, 1, 1]]
+    wide = tt.data.ThermometerEncoder(2, strategy="uniform", value_range=(0, 3))
+    wide(x)
+    with pytest.raises(ValueError, match="fitted on 3 features, got 4"):
+        wide(torch.rand(5, 4))
+    # one row of thresholds given by the caller is shared by every feature
+    shared = tt.data.ThermometerEncoder(2, thresholds=torch.tensor([[0.3, 0.6]]))
+    assert shared(torch.tensor([[0.5, 0.7, 0.1]])).int().tolist() == [[1, 0, 1, 1, 0, 0]]
+    # images are flattened, so the count is over all pixels
+    img = tt.data.ThermometerEncoder(2, flatten=False).fit(torch.rand(6, 1, 4, 4))
+    assert img(torch.rand(2, 1, 4, 4)).shape == (2, 1, 4, 4, 2)
+    with pytest.raises(ValueError, match="fitted on 16 features, got 25"):
+        img(torch.rand(2, 1, 5, 5))
+
+    q = tt.data.QuantileOneHotEncoder(3).fit(x)
+    for call in (q, q.bins):
+        with pytest.raises(ValueError, match="QuantileOneHotEncoder was fitted on 3 features, got 4"):
+            call(torch.rand(5, 4))
+        with pytest.raises(ValueError, match=r"expects \(N, F\) input"):
+            call(torch.rand(5))
+
+    oh = tt.data.OneHotEncoder().fit(torch.randint(0, 3, (9, 3)))
+    for width in (2, 4):  # 4 columns used to drop the last one silently
+        with pytest.raises(ValueError, match=f"OneHotEncoder was fitted on 3 features, got {width}"):
+            oh(torch.zeros(5, width, dtype=torch.long))
+
+
+@pytest.mark.parametrize("strategy", ["quantile", "uniform", "unique"])
+def test_thermometer_fit_rejects_nan(strategy):
+    # issue #58: NaN thresholds, and then every bit of the column False
+    x = torch.tensor([[1.0, 1.0], [2.0, float("nan")], [3.0, 3.0]])
+    with pytest.raises(ValueError, match=r"does not accept NaN \(column 1\)"):
+        tt.data.ThermometerEncoder(2, strategy=strategy).fit(x)
+    with pytest.raises(ValueError, match="NaN"):
+        tt.data.thermometer_thresholds(x, 2, strategy)
+    clean = tt.data.ThermometerEncoder(2, strategy=strategy).fit(x[:, :1])
+    assert not torch.isnan(clean.thresholds).any()
+
+
+def test_thermometer_with_a_value_range_does_not_read_the_data():
+    x = torch.tensor([[1.0], [float("nan")], [3.0]])
+    enc = tt.data.ThermometerEncoder(3, strategy="uniform", value_range=(0, 4)).fit(x)
+    assert enc.thresholds.tolist() == [[1.0, 2.0, 3.0]]
+    with pytest.raises(ValueError, match="strategy must be"):
+        tt.data.thermometer_thresholds(x, 2, "median")
+
+
 def test_trainer_fit_evaluate_predict(tmp_path, device):
     x, y = make_noisy_xor(1500, noise=0.4, seed=0)
     xt, yt = make_noisy_xor(500, noise=0.0, seed=1)

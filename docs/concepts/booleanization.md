@@ -28,7 +28,9 @@ values, like tmu's `StandardBinarizer`).
 ## Categorical features
 
 `OneHotEncoder` produces one Boolean per category (`menopause=ge40`), as in the book's breast
-cancer example. `BitPlaneEncoder` gives the binary digits of integers when you want compact
+cancer example. A category code that the encoder was not fitted on raises `ValueError`;
+`handle_unknown="ignore"` gives it no bit instead, so no rule about a known category fires
+for it. `BitPlaneEncoder` gives the binary digits of integers when you want compact
 codes (`even numbers` are `NOT bit0`).
 
 ## Images
