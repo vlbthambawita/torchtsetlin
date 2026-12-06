@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-06)
 
 **Fix: image loaders explain an unusable torchvision** (issue #55). A torchvision that does not
 match the installed torch (the PyPI wheel next to a CPU-only torch) raises `RuntimeError:
