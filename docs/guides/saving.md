@@ -27,7 +27,15 @@ travel with it:
 
 ```python
 torch.save({"model": model.state_dict(), "encoder": enc.state_dict()}, "bundle.pt")
+
+bundle = torch.load("bundle.pt")
+enc2 = tt.data.ThermometerEncoder(n_bits=8)     # the settings of the saved encoder, not fitted
+enc2.load_state_dict(bundle["encoder"])
 ```
+
+Build the new encoder with the same constructor arguments: the `state_dict` holds the fitted
+values (thresholds, category counts), not the settings, and a checkpoint that does not fit
+(another `n_bits`, another hypervector size) is refused.
 
 Whole-model pickling (`torch.save(model)`) also works but ties the file to the package
 version; prefer `state_dict()`.

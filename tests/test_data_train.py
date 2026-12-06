@@ -103,6 +103,85 @@ def test_boolean_tensor_dataset():
     assert dr.y.dtype == torch.float32
 
 
+@pytest.mark.parametrize("regression", [False, True])
+def test_boolean_tensor_dataset_rejects_different_lengths(regression):
+    # issue #63: torch's TensorDataset does not catch this in torch 2.10
+    with pytest.raises(ValueError, match="x has 3 samples but y has 2"):
+        BooleanTensorDataset(torch.ones(3, 2), torch.zeros(2), regression=regression)
+    with pytest.raises(ValueError, match="y has no"):
+        BooleanTensorDataset(torch.ones(3, 2), torch.tensor(1), regression=regression)
+    assert len(BooleanTensorDataset(torch.ones(3, 2), torch.zeros(3), regression=regression)) == 3
+
+
+def test_trainer_rejects_x_and_y_of_different_lengths_before_any_update():
+    x = torch.ones(5, 2, dtype=torch.bool)
+    m = tt.TsetlinMachine(2, 2, 4, T=5)
+    before = m.ta_state.clone()
+    tr = tt.Trainer(m, batch_size=2, verbose=False)
+    with pytest.raises(ValueError, match="x has 5 samples but y has 3"):
+        tr.fit((x, torch.zeros(3, dtype=torch.long)), epochs=1)
+    assert torch.equal(m.ta_state, before)
+    with pytest.raises(ValueError, match="x has 5 samples but y has 3"):
+        tr.evaluate((x, torch.zeros(3, dtype=torch.long)))
+    r = tt.RegressionTsetlinMachine(2, 4, T=5, y_range=(0, 1))
+    with pytest.raises(ValueError, match="x has 5 samples but y has 3"):
+        tt.Trainer(r, verbose=False).fit((x, torch.zeros(3)), epochs=1)
+
+
+def _fitted_encoders():
+    g = torch.Generator().manual_seed(0)
+    xf = torch.rand(40, 3, generator=g)
+    xc = torch.randint(0, 4, (40, 2), generator=g)
+    return [
+        (lambda: tt.data.ThermometerEncoder(4), xf),
+        (lambda: tt.data.ThermometerEncoder(4, strategy="unique"), xf),
+        (lambda: tt.data.ThermometerEncoder(4, flatten=False), xf),
+        (lambda: tt.data.OneHotEncoder(), xc),
+        (lambda: tt.data.QuantileOneHotEncoder(3), xf),
+        (lambda: tt.data.Compose(tt.data.ThermometerEncoder(4, flatten=False), tt.data.Flatten()), xf),
+        (lambda: tt.data.Binarizer(0.4), xf),
+        (lambda: tt.data.HypervectorEncoder(4, dim=32), xc),
+        (lambda: tt.data.ColorThermometerEncoder(3, value_range=(0, 1)), xf.reshape(10, 3, 2, 2)),
+        (lambda: tt.data.AdaptiveThresholdEncoder(3), xf.reshape(10, 3, 2, 2)),
+    ]
+
+
+@pytest.mark.parametrize("case", range(10))
+def test_a_fitted_encoder_loads_into_a_fresh_one(case, tmp_path, device):
+    # issue #57: ThermometerEncoder and OneHotEncoder raised a size mismatch
+    make, x = _fitted_encoders()[case]
+    enc = make().fit(x)
+    want = enc(x)
+    torch.save(enc.state_dict(), tmp_path / "enc.pt")
+    fresh = make().to(device)
+    fresh.load_state_dict(torch.load(tmp_path / "enc.pt", weights_only=True))
+    assert fresh.device.type == device.type
+    assert torch.equal(fresh(x.to(device)).cpu(), want)
+
+
+def test_encoder_checkpoints_that_do_not_fit_are_refused():
+    x = torch.rand(20, 3)
+    wide = tt.data.ThermometerEncoder(8).fit(x).state_dict()
+    with pytest.raises(RuntimeError, match="8 bits per feature, this encoder has n_bits=2"):
+        tt.data.ThermometerEncoder(2).load_state_dict(wide)
+    # an encoder that already holds values keeps its shape
+    fitted = tt.data.ThermometerEncoder(8).fit(x[:, :2])
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        fitted.load_state_dict(wide)
+    assert fitted.thresholds.shape == (2, 8)
+    oh = tt.data.OneHotEncoder().fit(torch.randint(0, 3, (9, 2)))
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        oh.load_state_dict(tt.data.OneHotEncoder().fit(torch.randint(0, 3, (9, 3))).state_dict())
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        tt.data.HypervectorEncoder(4, dim=64).load_state_dict(tt.data.HypervectorEncoder(4, dim=32).state_dict())
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        tt.data.HypervectorEncoder(8, dim=32).load_state_dict(tt.data.HypervectorEncoder(4, dim=32).state_dict())
+    # an unfitted encoder saved and loaded stays unfitted
+    blank = tt.data.ThermometerEncoder(4)
+    blank.load_state_dict(tt.data.ThermometerEncoder(4).state_dict())
+    assert not blank.is_fitted
+
+
 def test_trainer_fit_evaluate_predict(tmp_path, device):
     x, y = make_noisy_xor(1500, noise=0.4, seed=0)
     xt, yt = make_noisy_xor(500, noise=0.0, seed=1)

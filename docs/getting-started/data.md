@@ -144,8 +144,19 @@ model.feature_names = enc.feature_names(columns)                   # rules read 
     on everything leaks the test distribution into the thresholds, and fitting a second
     encoder on the test split gives the same bit a different meaning in each split.
 
-Encoders are `nn.Module`s: save the fitted thresholds with `enc.state_dict()` next to the
-model, and chain several with `tt.data.Compose`. Images work the same way:
+Encoders are `nn.Module`s, so the fitted thresholds are saved and restored like a model's
+state. Save them next to the model, and build the encoder with the same settings before
+loading:
+
+```python
+torch.save({"model": model.state_dict(), "encoder": enc.state_dict()}, "bundle.pt")
+
+bundle = torch.load("bundle.pt")
+enc2 = tt.data.ThermometerEncoder(n_bits=8)        # same settings, not fitted
+enc2.load_state_dict(bundle["encoder"])            # now encodes exactly like enc
+```
+
+Several encoders chain with `tt.data.Compose`. Images work the same way:
 
 ```python
 images = torch.rand(100, 3, 32, 32) * 255                   # (N, 3, H, W), values 0..255

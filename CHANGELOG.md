@@ -10,6 +10,18 @@ let it through. They now raise an `ImportError` that says how to repair the inst
 `BooleanImageDataset` already did. The README and the installation page now install torch and
 torchvision together, from the same index.
 
+**Fix: a fitted encoder loads into a fresh one** (issue #57). `load_state_dict` of a fitted
+`ThermometerEncoder` or `OneHotEncoder` into a new instance raised a size mismatch, so the
+documented "save the encoder next to the model" could not be reloaded. An unfitted encoder now
+takes the checkpoint's shape (also inside `Compose`). A checkpoint that does not fit is still
+refused: thresholds with another `n_bits`, a hypervector table of another size, or any shape
+change of an encoder that already holds values.
+
+**Fix: `x` and `y` of different lengths are rejected** (issue #63). `BooleanTensorDataset(x, y)`
+and `Trainer.fit((x, y))` accepted them and failed later with an `IndexError` in the middle of
+an epoch (torch 2.10's `TensorDataset` check cannot fire). Both now raise `ValueError` naming
+the two lengths, before any update.
+
 ## 0.9.0 (2026-12-05)
 
 **New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to

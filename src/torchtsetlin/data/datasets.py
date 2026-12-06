@@ -45,6 +45,9 @@ class BooleanTensorDataset(TensorDataset):
             yt = as_float_tensor(y, device=xb.device)
         else:
             yt = as_long_tensor(y, device=xb.device)
+        # torch's own check is unreliable (it cannot fire in torch 2.10), issue #63
+        if yt.dim() == 0 or xb.shape[0] != yt.shape[0]:
+            raise ValueError(f"x has {xb.shape[0]} samples but y has {yt.shape[0] if yt.dim() else 'no'}")
         super().__init__(xb, yt)
 
     @property

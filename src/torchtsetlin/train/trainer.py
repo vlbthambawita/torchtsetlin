@@ -143,6 +143,8 @@ class Trainer:
                 y = as_bool_tensor(y, device=self.device)
             else:
                 y = torch.as_tensor(y, dtype=torch.long, device=self.device) if not isinstance(y, Tensor) else y.to(self.device, torch.long)
+            if y.dim() == 0 or len(x) != y.shape[0]:
+                raise ValueError(f"x has {len(x)} samples but y has {y.shape[0] if y.dim() else 'no'}")
             return _TensorBatcher(x, y, batch_size, shuffle)
         raise TypeError("data must be a DataLoader, a Dataset or an (x, y) pair")
 

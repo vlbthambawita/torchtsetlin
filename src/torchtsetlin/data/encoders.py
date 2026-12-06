@@ -57,6 +57,28 @@ class BooleanEncoder(nn.Module):
     def _as_float(self, x) -> Tensor:
         return as_float_tensor(x, device=self.device)
 
+    def _checkpoint_problem(self, name: str, value: Tensor) -> Optional[str]:
+        """Why the checkpoint buffer ``name`` cannot belong to this encoder (``None`` when it
+        can). Subclasses check the settings that are not part of the ``state_dict``."""
+        return None
+
+    def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys,
+                              unexpected_keys, error_msgs):
+        # A fitted encoder may be loaded into a fresh one (issue #57): an unfitted buffer is
+        # empty, so it takes the checkpoint's shape. A buffer that already holds values keeps
+        # its shape, and a checkpoint of another shape fails as for any module.
+        for name, buf in self._buffers.items():
+            value = state_dict.get(prefix + name)
+            if buf is None or not isinstance(value, Tensor):
+                continue
+            problem = self._checkpoint_problem(name, value)
+            if problem is not None:
+                error_msgs.append(f"{type(self).__name__}: {problem}")
+            elif buf.numel() == 0 and buf.shape != value.shape:
+                self._buffers[name] = torch.empty(value.shape, dtype=buf.dtype, device=buf.device)
+        super()._load_from_state_dict(state_dict, prefix, local_metadata, strict, missing_keys,
+                                      unexpected_keys, error_msgs)
+
     def output_size(self, n_inputs: int) -> int:  # pragma: no cover - overridden
         raise NotImplementedError
 
@@ -163,6 +185,11 @@ class ThermometerEncoder(BooleanEncoder):
     @property
     def is_fitted(self) -> bool:
         return self.thresholds.numel() > 0
+
+    def _checkpoint_problem(self, name: str, value: Tensor) -> Optional[str]:
+        if name == "thresholds" and value.dim() == 2 and value.shape[1] != self.n_bits:
+            return f"the checkpoint has {value.shape[1]} bits per feature, this encoder has n_bits={self.n_bits}"
+        return None
 
     def fit(self, x, y=None) -> ThermometerEncoder:
         x = self._as_float(x)
