@@ -294,6 +294,26 @@ def test_thermometer_with_a_value_range_does_not_read_the_data():
         tt.data.thermometer_thresholds(x, 2, "median")
 
 
+def test_hypervector_encoder_names_an_out_of_vocabulary_token():
+    # issue #60: a bare IndexError from indexing
+    enc = tt.data.HypervectorEncoder(vocab_size=4, dim=16, n_bits=2)
+    with pytest.raises(ValueError, match="token id 7 is >= vocab_size=4"):
+        enc(torch.tensor([[1, 7]]))
+    with pytest.raises(ValueError, match="token id 4 is >= vocab_size=4"):
+        enc([4])
+    ok = enc(torch.tensor([[0, 3, -1], [-1, -1, -5]]))  # any negative id is padding
+    assert torch.equal(ok[0], enc.table[0] | enc.table[3]) and not ok[1].any()
+    assert enc(torch.empty(2, 0, dtype=torch.long)).shape == (2, 16)
+
+
+def test_bitplane_encoder_negative_values_are_twos_complement_bits():
+    # issue #59: documented, and the int8 case must keep working
+    pixels = torch.tensor([[200, 0, 127, 128, 255]], dtype=torch.uint8)
+    assert torch.equal(BitPlaneEncoder(8)(pixels.to(torch.int8)), BitPlaneEncoder(8)(pixels))
+    assert BitPlaneEncoder(3)(torch.tensor([[-1]])).int().tolist() == [[1, 1, 1]]
+    assert BitPlaneEncoder(3)(torch.tensor([[9, 5]])).int().tolist() == [[0, 0, 1, 1, 0, 1]]  # overflow drops high bits
+
+
 def test_trainer_fit_evaluate_predict(tmp_path, device):
     x, y = make_noisy_xor(1500, noise=0.4, seed=0)
     xt, yt = make_noisy_xor(500, noise=0.0, seed=1)

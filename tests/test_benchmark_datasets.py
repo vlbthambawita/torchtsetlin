@@ -69,6 +69,27 @@ def test_read_arff_handles_quotes_nominals_and_missing_values(tmp_path):
     assert a.values.shape == (7, 4) and a.values[1, 2] == 1.0 and np.isnan(a.values[-1, 0])
 
 
+def test_read_arff_keeps_commas_and_percent_signs_inside_quoted_categories(tmp_path):
+    # issue #64: the nominal declaration was split on every comma
+    p = tmp_path / "q.arff"
+    p.write_text(
+        "@relation r\n"
+        "@attribute c {'a,b', c, \"50%, more\"}\n"
+        "@attribute n numeric\n"
+        "@data\n"
+        "'a,b',1\n"
+        "c,2\n"
+        "\"50%, more\",3\n"
+    )
+    a = read_arff(p)
+    assert a.nominal == [["a,b", "c", "50%, more"], None]
+    assert a.values.tolist() == [[0.0, 1.0], [1.0, 2.0], [2.0, 3.0]]
+    # a comment is a line that begins with %: a % later in a line is content
+    p.write_text("@relation r\n@attribute n numeric % unit: cm\n@data\n1\n")
+    with pytest.raises(ValueError, match="unsupported ARFF attribute type"):
+        read_arff(p)
+
+
 class _FakeOpenML(B._OpenMLDataset):
     folder = "FakeOpenML"
     file_id, filename = 7, "fake.arff"
@@ -140,6 +161,26 @@ def test_stratified_split_is_seeded_and_stratified():
     tr, te = tt.data.stratified_split(y, 0.2, seed=3)
     assert torch.bincount(y[te]).tolist() == [14, 6]
     assert set(tr.tolist()).isdisjoint(te.tolist()) and len(tr) + len(te) == 100
+
+
+def test_stratified_split_warns_when_a_class_misses_a_split():
+    # issue #62: round(0.2 * 2) = 0, class 1 had no test sample and nothing said so
+    y = torch.tensor([0] * 10 + [1] * 2)
+    with pytest.warns(UserWarning, match=r"1 class\(es\) have no test sample at test_size=0.2.*: 1$"):
+        tr, te = tt.data.stratified_split(y, 0.2, seed=0)
+    assert y[te].bincount(minlength=2).tolist() == [2, 0] and y[tr].bincount().tolist() == [8, 2]
+    with pytest.warns(UserWarning, match="have no training sample"):
+        tt.data.stratified_split(torch.tensor([0] * 10 + [1]), 0.6, seed=0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # every class in both splits: silent, and the same indices
+        tr2, te2 = tt.data.stratified_split(torch.tensor([0] * 10 + [1] * 5), 0.2, seed=0)
+    assert tr2.numel() == 12 and te2.numel() == 3
+
+
+def test_stratified_split_indices_are_those_of_0_9_0():
+    y = torch.tensor([0, 1, 2] * 7 + [0, 0])
+    tr, te = tt.data.stratified_split(y, 0.2, seed=0)
+    assert te.tolist() == [0, 8, 13, 22]  # recorded with 0.9.0, before the warning was added
 
 
 def test_random_oversample_tops_up_every_class():

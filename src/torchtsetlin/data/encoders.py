@@ -490,6 +490,12 @@ class BitPlaneEncoder(BooleanEncoder):
     Values must lie in ``[0, 2**n_bits)``: higher bits are dropped. Float inputs are rounded.
     A tensor is encoded on its own device; arrays and lists on the CPU.
 
+    Negative values are not checked. A negative value is encoded by the low ``n_bits`` bits of
+    its two's-complement form, so ``-1`` gives all ones. This is what makes ``uint8`` data held
+    in an ``int8`` tensor encode correctly with ``n_bits=8`` (pixel 200 is ``-56`` as ``int8``
+    and encodes as 200); for any other negative input, for example mean-centred data, the
+    result is not meaningful: shift the data to non-negative values first.
+
     * 2-D input ``(N, F)`` is tabular and becomes ``(N, F*n_bits)`` (``channel_dim`` is
       ignored).
     * Input with 3 or more dimensions has its ``n_bits`` planes stacked into the channel
@@ -614,7 +620,9 @@ class HypervectorEncoder(BooleanEncoder):
     bitwise OR. Optionally each position ``p`` is *bound* by cyclically shifting the token's
     hypervector by ``p`` (``bind_position=True``), so word order is preserved.
 
-    Input: ``(N, L)`` long tensor of token ids (padding id ``-1`` is ignored).
+    Input: ``(N, L)`` long tensor of token ids. Any negative id is padding and is ignored
+    (``-1`` by convention). An id ``>= vocab_size`` raises ``ValueError`` (on CUDA: a
+    device-side assertion, reported as a CUDA error): map out-of-vocabulary tokens first.
     Output: ``(N, dim)`` Boolean.
     """
 
@@ -636,6 +644,14 @@ class HypervectorEncoder(BooleanEncoder):
         if tokens.dim() == 1:
             tokens = tokens.unsqueeze(0)
         N, L = tokens.shape
+        vocab = self.table.shape[0]
+        if tokens.is_cuda:
+            torch._assert_async((tokens < vocab).all(), f"HypervectorEncoder: a token id is >= vocab_size={vocab}")
+        elif tokens.numel() and int(tokens.max()) >= vocab:
+            raise ValueError(
+                f"HypervectorEncoder: token id {int(tokens.max())} is >= vocab_size={vocab} "
+                "(map out-of-vocabulary tokens first; negative ids are padding)"
+            )
         valid = tokens >= 0
         hv = self.table[tokens.clamp(min=0)] & valid.unsqueeze(2)  # (N, L, dim)
         if self.bind_position:

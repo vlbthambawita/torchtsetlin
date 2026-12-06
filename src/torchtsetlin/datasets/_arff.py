@@ -72,7 +72,8 @@ def read_arff(path) -> ArffData:
                     names.append(_unquote(m.group(1)))
                     kind = m.group(2).strip()
                     if kind.startswith("{"):
-                        cats = [_unquote(c) for c in kind.strip("{} ").split(",")]
+                        # quote-aware: a quoted category may contain a comma (issue #64)
+                        cats = [_unquote(c) for c in _split_values(kind.strip().strip("{}"))]
                         nominal.append(cats)
                         lookups.append({c: float(i) for i, c in enumerate(cats)})
                     elif kind.lower() in ("numeric", "real", "integer"):

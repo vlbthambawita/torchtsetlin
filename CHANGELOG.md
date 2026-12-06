@@ -47,6 +47,26 @@ error. `fit` (and `thermometer_thresholds`) now raise `ValueError` naming the co
 `QuantileOneHotEncoder` does. `"uniform"` with a `value_range` does not read the data and is
 unchanged.
 
+**`HypervectorEncoder` names an out-of-vocabulary token** (issue #60). A token id
+`>= vocab_size` raised a bare `IndexError` from indexing; it is now a `ValueError` with the id
+and the vocabulary size (on CUDA a device-side assertion). Any negative id is padding, as
+before, and that is now documented.
+
+**`stratified_split` warns about classes that miss a split** (issue #62). The test count is
+`round(test_size * n_c)` per class, so a class of one or two samples gets no test sample at
+`test_size=0.2`. That is unchanged (the indices are the same as before), but a `UserWarning`
+now names those classes, and the docstring states the rule.
+
+**Fix: ARFF categories with a comma** (issue #64). The reader split a nominal declaration on
+every comma, so a quoted category such as `'a,b'` was cut in two and its rows failed with
+"not a declared category". The declaration is now split like the data rows, respecting
+quotes. None of the bundled OpenML datasets was affected.
+
+**Docs: `BitPlaneEncoder` and negative values** (issue #59). The docstring now says that a
+negative value is encoded by the low bits of its two's-complement form: `uint8` data held as
+`int8` encodes correctly with `n_bits=8`, any other negative input does not. No behaviour
+change.
+
 ## 0.9.0 (2026-12-05)
 
 **New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to
