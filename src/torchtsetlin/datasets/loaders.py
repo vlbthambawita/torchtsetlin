@@ -20,6 +20,35 @@ __all__ = [
 # --------------------------------------------------------------------------------------
 # torchvision wrappers
 # --------------------------------------------------------------------------------------
+def _torchvision(submodule: str, who: str):
+    """Import ``torchvision.<submodule>`` for ``who``, or raise an ``ImportError`` that says
+    how to repair the installation.
+
+    A torchvision built for another torch (for example the PyPI wheel next to a CPU-only
+    torch) raises ``RuntimeError`` on import and ``AttributeError`` on a later attempt (the
+    half-imported module stays in ``sys.modules``), hence the broad ``except`` (issue #55).
+    """
+    import importlib
+
+    try:
+        return importlib.import_module(f"torchvision.{submodule}")
+    except ModuleNotFoundError as e:
+        if e.name != "torchvision":
+            raise
+        raise ImportError(
+            f"{who} needs torchvision, which is not installed. Install it from the same index as "
+            "your torch build (see the installation page), or 'pip install torchtsetlin[vision]' "
+            "with a default torch build."
+        ) from e
+    except Exception as e:
+        raise ImportError(
+            f"{who} needs a working torchvision, but importing it failed: {e}. torchvision must "
+            "match your torch build: install both from the same index, e.g. "
+            "'pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu' "
+            "for CPU-only."
+        ) from e
+
+
 def load_torchvision_boolean(
     dataset_cls,
     root: str,
@@ -66,10 +95,7 @@ def load_mnist_boolean(
 ) -> Tuple[Tensor, Tensor]:
     """MNIST as Boolean tensors ``(N, 1, 28, 28)`` (or ``(N, 784)`` with ``flatten=True``).
     Requires ``torchvision``."""
-    try:
-        from torchvision.datasets import MNIST
-    except ImportError as e:  # pragma: no cover
-        raise ImportError("torchvision is required for load_mnist_boolean") from e
+    MNIST = _torchvision("datasets", "load_mnist_boolean").MNIST
     x, y = load_torchvision_boolean(
         MNIST, root, train, encoder=encoder, threshold=threshold, device=device, max_samples=max_samples
     )
@@ -122,13 +148,9 @@ def load_segmentation_boolean(
     def vf():  # torchvision is needed only to resize or to convert PIL images
         nonlocal _vf
         if _vf is None:
-            try:
-                from torchvision.transforms import functional as VF
-            except ImportError as e:  # pragma: no cover
-                raise ImportError(
-                    "torchvision is required by load_segmentation_boolean to resize or read PIL images"
-                ) from e
-            _vf = VF
+            _vf = _torchvision(
+                "transforms.functional", "load_segmentation_boolean (to resize or read PIL images)"
+            )
         return _vf
 
     hw = None if size is None else ((size, size) if isinstance(size, int) else tuple(size))
@@ -177,10 +199,7 @@ def load_voc_segmentation_boolean(
     Void pixels keep the value ``255``, so pass ``ignore_index=255`` to the model. Requires
     ``torchvision``.
     """
-    try:
-        from torchvision.datasets import VOCSegmentation
-    except ImportError as e:  # pragma: no cover
-        raise ImportError("torchvision is required for load_voc_segmentation_boolean") from e
+    VOCSegmentation = _torchvision("datasets", "load_voc_segmentation_boolean").VOCSegmentation
     ds = VOCSegmentation(root=root, image_set=image_set, download=download, **kwargs)
     return load_segmentation_boolean(
         ds, size=size, n_bits=n_bits, device=device, max_samples=max_samples, ignore_index=255

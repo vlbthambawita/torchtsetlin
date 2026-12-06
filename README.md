@@ -63,9 +63,14 @@ Python 3.9+ and PyTorch 2.0+.
    [pytorch.org](https://pytorch.org/get-started/locally/), e.g.
 
    ```bash
-   pip install torch                                                     # default build
-   pip install torch --index-url https://download.pytorch.org/whl/cpu    # CPU-only
+   pip install torch torchvision                                                     # default build
+   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu    # CPU-only
    ```
+
+   torchvision is optional (it is only needed for the image dataset helpers), but if you want
+   it, install it **here, from the same index as torch**. The two must come from the same build:
+   a torchvision from PyPI next to a CPU-only torch fails on import with
+   `RuntimeError: operator torchvision::nms does not exist`.
 
 2. Install torchtsetlin from PyPI:
 
@@ -81,6 +86,10 @@ Python 3.9+ and PyTorch 2.0+.
    pip install "torchtsetlin[sklearn]"  # scikit-learn interop in the examples
    pip install "torchtsetlin[all]"      # everything, including docs and dev tools
    ```
+
+   `[vision]` and `[all]` install torchvision from PyPI only when it is missing, so they
+   are safe after step 1 installed it. If you already hit the error above, repair it with
+   `pip install --force-reinstall --no-deps torchvision --index-url <the index you used for torch>`.
 
 Check the installation:
 

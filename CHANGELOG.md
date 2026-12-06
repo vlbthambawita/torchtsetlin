@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Fix: image loaders explain an unusable torchvision** (issue #55). A torchvision that does not
+match the installed torch (the PyPI wheel next to a CPU-only torch) raises `RuntimeError:
+operator torchvision::nms does not exist` on import; `load_mnist_boolean`,
+`load_segmentation_boolean` and `load_voc_segmentation_boolean` only caught `ImportError` and
+let it through. They now raise an `ImportError` that says how to repair the installation, as
+`BooleanImageDataset` already did. The README and the installation page now install torch and
+torchvision together, from the same index.
+
 ## 0.9.0 (2026-12-05)
 
 **New: `torchtsetlin.datasets`.** Datasets now have their own namespace, next to

@@ -296,6 +296,35 @@ def _skip_without_torchvision():
         pytest.skip(f"torchvision unusable: {e}")
 
 
+@pytest.mark.parametrize("error", [
+    RuntimeError("operator torchvision::nms does not exist"),      # built for another torch
+    AttributeError("partially initialized module 'torchvision'"),  # a second attempt
+    ModuleNotFoundError("No module named 'torchvision'", name="torchvision"),
+])
+def test_image_loaders_explain_an_unusable_torchvision(monkeypatch, error):
+    # issue #55: the PyPI torchvision next to a CPU-only torch raises RuntimeError on import
+    import importlib
+
+    from torchtsetlin.datasets import loaders
+
+    real = importlib.import_module
+
+    def broken(name, *args, **kwargs):
+        if name.startswith("torchvision"):
+            raise error
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib, "import_module", broken)
+    hint = "needs torchvision, which is not installed" if isinstance(error, ModuleNotFoundError) else "importing it failed"
+    with pytest.raises(ImportError, match=hint):
+        loaders.load_mnist_boolean("unused")
+    with pytest.raises(ImportError, match=hint):
+        loaders.load_voc_segmentation_boolean("unused")
+    pairs = torch.utils.data.TensorDataset(torch.zeros(1, 3, 4, 4), torch.zeros(1, 1, 4, 4))
+    with pytest.raises(ImportError, match=hint):
+        loaders.load_segmentation_boolean(pairs, size=2)
+
+
 def test_segmentation_loader_reads_each_sample_once_and_keeps_pairs_aligned():
     from torchtsetlin.data import load_segmentation_boolean
 
