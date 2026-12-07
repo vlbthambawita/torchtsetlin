@@ -25,6 +25,29 @@ CI (`.github/workflows/ci.yml`) runs ruff + pytest on Python 3.9 / 3.11 / 3.12, 
 pushes to `main`. Releases go out on a `v*` tag via Trusted Publishing (`.github/workflows/publish.yml`),
 which re-runs the suite and smoke-imports the built wheel in a clean venv.
 
+## Releases
+
+"Release X.Y.Z" means all of these steps, in this order. A release is not done until the last one is.
+
+1. **Version bump**: `pyproject.toml`, `src/torchtsetlin/__init__.py`, `CITATION.cff` (version and
+   `date-released`) and the CHANGELOG heading (`## X.Y.Z (date)`). Run `pip install -e . --no-deps`
+   afterwards, or `tests/test_package.py::test_version_matches_metadata` fails locally on the stale
+   editable metadata.
+2. **Checks**: `ruff check src tests`, `pytest -q`, `mkdocs build --strict`,
+   `python -m build && python -m twine check dist/*`.
+3. **Release commit** pushed to `main`.
+4. **Tag** pushed: `git tag -a vX.Y.Z -m "Release X.Y.Z" && git push origin vX.Y.Z`. PyPI publishing
+   only triggers on the tag (0.5.0 was pushed without one and never reached PyPI).
+5. **PyPI**: the "Publish to PyPI" run succeeded (`gh run watch <id> --exit-status`) and
+   `pip index versions torchtsetlin` lists the version.
+6. **GitHub release**, by hand, since the workflow does not create it (0.10.0 was first published
+   without one): `gh release create vX.Y.Z --verify-tag --latest --title "torchtsetlin X.Y.Z:
+   <one-line summary>" --notes-file <notes.md>`. Write the notes from the CHANGELOG entry in the
+   format of the earlier releases (`gh release view v0.10.0`): a short lead paragraph, the
+   `pip install -U torchtsetlin==X.Y.Z` block, behaviour changes first, then fixes, and a last line
+   `**Full changelog:** https://github.com/vlbthambawita/torchtsetlin/compare/vPREV...vX.Y.Z`. No assets.
+7. Close the issues the release fixes that are still open, with a comment naming the version.
+
 Tests parametrise a `device` fixture over `cpu` plus `cuda` when available (`tests/conftest.py`), so on a GPU
 box every device-marked test runs twice.
 
