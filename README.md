@@ -8,6 +8,7 @@ package, GPU-enabled and PyTorch-native.
 [![CI](https://github.com/vlbthambawita/torchtsetlin/actions/workflows/ci.yml/badge.svg)](https://github.com/vlbthambawita/torchtsetlin/actions)
 [![docs](https://img.shields.io/badge/docs-mkdocs--material-blue)](https://torchtsetlin.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-torchtsetlin-yellow)](https://huggingface.co/torchtsetlin)
 
 A [Tsetlin machine](https://tsetlinmachine.org) learns propositional rules
 (`IF x0 AND NOT x1 THEN class 1`) with teams of learning automata instead of gradients.
@@ -125,6 +126,8 @@ details and references.
 
 * Getting started, concepts, guides, examples and the full API reference:
   <https://torchtsetlin.org/> (or `mkdocs serve` locally).
+* Trained models and interactive demos (Spaces that show what the models output) on the
+  Hugging Face Hub: <https://huggingface.co/torchtsetlin>.
 * Measured CPU vs GPU performance (throughput, scaling, memory, where the time goes):
   [Benchmarks -> CPU vs GPU](https://torchtsetlin.org/cpu-vs-gpu/); the
   harness lives in [`benchmarks/`](benchmarks).

@@ -56,6 +56,8 @@ print(model.rules()[:3])                        # ['IF x0 AND NOT x1 THEN 1', ..
 * [Batched vs sequential feedback](concepts/batching.md) — what `model.update` does with a mini-batch and how to choose a batch size.
 * [Confidence and composites](concepts/confidence.md) — reading confidence from the vote sum and combining several machines.
 * The [API reference](api/models.md).
+* [torchtsetlin on the Hugging Face Hub](https://huggingface.co/torchtsetlin) — trained models, and Spaces with
+  interactive demos of what the models output.
 
 ## Acknowledgements
 
