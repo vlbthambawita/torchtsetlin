@@ -105,7 +105,8 @@ Every dataset exposes the same attributes:
 Set `model.feature_names = train.feature_names` and the rules print in the original units.
 `BayesianNetworkDataset.markov_blanket()` returns the target's Markov blanket from the network
 structure, which is the ground truth the paper uses to count irrelevant literals in a clause.
-Pass `booleanize=False` to get the raw values (tabular) or word-index sequences (text)
+Pass `booleanize=False` to get the raw values (tabular), the raw images as floats in
+`[0, 1]` (`BooleanImageDataset`, shape `(N, 1, 28, 28)`) or word-index sequences (text)
 and encode them yourself.
 
 ## Downloads and the cache

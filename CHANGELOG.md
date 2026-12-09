@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**New: raw images from `BooleanImageDataset`.** `booleanize=False` returns the images
+unencoded, as floats `(N, 1, 28, 28)` (or `(N, 784)` with `flatten=True`) scaled to `[0, 1]`,
+as the tabular and text datasets already allowed. Fit any encoder on the training split
+yourself; raw pixels thresholded at `75 / 255` give exactly the default Boolean `x`.
+`encoder=` together with `booleanize=False` is rejected.
+
 ## 0.10.0 (2026-12-06)
 
 **Fix: image loaders explain an unusable torchvision** (issue #55). A torchvision that does not

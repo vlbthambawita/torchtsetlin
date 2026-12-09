@@ -391,6 +391,35 @@ def test_boolean_image_dataset_thresholds_and_paper_split(monkeypatch, tmp_path)
         tt.datasets.BooleanImageDataset("svhn", tmp_path)
 
 
+def test_boolean_image_dataset_returns_raw_images(monkeypatch, tmp_path):
+    tvd = _torchvision_datasets()
+
+    class FakeMNIST:
+        def __init__(self, root, train, download):
+            n = 50 if train else 20
+            g = torch.Generator().manual_seed(int(train))
+            self.data = torch.randint(0, 256, (n, 4, 4), dtype=torch.uint8, generator=g)
+            self.targets = torch.arange(n) % 5
+            self.classes = [str(c) for c in range(5)]
+
+    monkeypatch.setattr(tvd, "MNIST", FakeMNIST)
+    raw = tt.datasets.BooleanImageDataset("mnist", tmp_path, booleanize=False)
+    assert raw.x.shape == (50, 1, 4, 4) and raw.x.dtype == torch.float32 and raw.encoder is None
+    assert float(raw.x.min()) >= 0.0 and float(raw.x.max()) <= 1.0
+    # raw pixels + the default threshold give exactly the Boolean dataset
+    boolean = tt.datasets.BooleanImageDataset("mnist", tmp_path)
+    assert torch.equal(raw.x * 255 > 75, boolean.x) and raw.feature_names == boolean.feature_names
+    # an encoder fitted on the raw training images matches encoder= on the dataset
+    enc = tt.data.ThermometerEncoder(2, flatten=True)
+    te_raw = tt.datasets.BooleanImageDataset("mnist", tmp_path, train=False, booleanize=False)
+    te_enc = tt.datasets.BooleanImageDataset("mnist", tmp_path, train=False, encoder=enc)
+    assert torch.equal(tt.data.ThermometerEncoder(2, flatten=True).fit(raw.x)(te_raw.x), te_enc.x)
+    flat = tt.datasets.BooleanImageDataset("mnist", tmp_path, flatten=True, booleanize=False)
+    assert flat.x.shape == (50, 16) and flat.n_features == 16
+    with pytest.raises(ValueError, match="booleanize=True"):
+        tt.datasets.BooleanImageDataset("mnist", tmp_path, booleanize=False, encoder=enc)
+
+
 # ---------------------------------------------------------------------- real downloads (opt-in)
 @pytest.mark.skipif(os.environ.get("TORCHTSETLIN_NETWORK_TESTS") != "1",
                     reason="set TORCHTSETLIN_NETWORK_TESTS=1 to download the real datasets")

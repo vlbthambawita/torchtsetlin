@@ -108,6 +108,16 @@ x_flat, _ = tt.datasets.load_mnist_boolean("./data", train=True, flatten=True)  
 `load_mnist_boolean` thresholds at `pixel > 0.3` by default and takes `encoder=` or
 `threshold=` in the same way.
 
+For the raw images, use `BooleanImageDataset(..., booleanize=False)`: `x` holds floats
+`(N, 1, 28, 28)` in `[0, 1]`, so you can fit any encoder on the training split yourself:
+
+```python
+train = tt.datasets.BooleanImageDataset("mnist", root, booleanize=False)
+test = tt.datasets.BooleanImageDataset("mnist", root, train=False, booleanize=False)
+enc = tt.data.ThermometerEncoder(4, strategy="uniform", value_range=(0, 1)).fit(train.x)
+x_train, x_test = enc(train.x), enc(test.x)
+```
+
 ## 2. Your own data: encode it with `tt.data`
 
 Encoders follow the scikit-learn protocol (`fit`, `transform`, or call the encoder). The usual

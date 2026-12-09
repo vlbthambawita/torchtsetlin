@@ -723,6 +723,9 @@ class BooleanImageDataset(_CachedDataset):
             or ``ThermometerEncoder(8, strategy="uniform", value_range=(0, 1))``. It gets float images
             ``(n, 1, 28, 28)`` scaled to ``[0, 1]`` and must return ``(n, ...)`` Booleans; a
             copy is fitted on the training images. ``threshold`` is then unused.
+        booleanize: ``False`` returns the raw images in ``x``: floats ``(N, 1, 28, 28)`` (or
+            ``(N, 784)`` with ``flatten``) scaled to ``[0, 1]``, the input an ``encoder`` gets.
+            Nothing is fitted; ``feature_names`` are the pixel names.
         Other arguments as for :class:`HIGGS`.
     """
 
@@ -730,8 +733,11 @@ class BooleanImageDataset(_CachedDataset):
 
     def __init__(self, name: str, root=None, train: bool = True, download: bool = False,
                  threshold: int = 75, split: str = "official", test_size: float = 0.2, split_seed: int = 0,
-                 oversample: bool = False, flatten: bool = False, device=None, encoder: Any = None) -> None:
+                 oversample: bool = False, flatten: bool = False, device=None, encoder: Any = None,
+                 booleanize: bool = True) -> None:
         key = name.lower()
+        if encoder is not None and not booleanize:
+            raise ValueError("encoder= needs booleanize=True")
         if key not in self._CLASSES:
             raise ValueError(f"name must be one of {sorted(self._CLASSES)}, got {name!r}")
         if split not in ("official", "paper"):
@@ -780,7 +786,11 @@ class BooleanImageDataset(_CachedDataset):
         self.classes = list(classes)
         h, w = self.data.shape[1:]
         self.encoder = None
-        if encoder is None:
+        if not booleanize:
+            x = self.data.float() / 255.0
+            self.x = x.reshape(x.shape[0], -1) if flatten else x.unsqueeze(1)
+            self.feature_names = [f"pixel({r},{c})" for r in range(h) for c in range(w)]
+        elif encoder is None:
             x = self.data > int(threshold)
             self.x = x.reshape(x.shape[0], -1) if flatten else x.unsqueeze(1)
             self.feature_names = [f"pixel({r},{c})" for r in range(h) for c in range(w)]
