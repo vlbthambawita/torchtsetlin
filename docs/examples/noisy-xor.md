@@ -3,6 +3,12 @@
 The benchmark of the original paper: 12 Boolean inputs, `y = x0 XOR x1`, 40 % label noise
 in the training set. Full script: `examples/noisy_xor.py`.
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/10_noisy_xor_tsetlin.ipynb)
+
+The [Noisy XOR notebook](notebooks/10_noisy_xor_tsetlin.ipynb) runs the experiment step by step in Google Colab:
+the data and its noise, the learned rules, sequential versus batched feedback, other noise
+levels and the shortest rules.
+
 ```python
 import torch, torchtsetlin as tt
 

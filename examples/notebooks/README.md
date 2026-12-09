@@ -1,11 +1,12 @@
 # Example notebooks
 
-Eight end-to-end walkthroughs. The first three cover the same arc — booleanize, train, evaluate,
+Ten end-to-end walkthroughs. The first three cover the same arc — booleanize, train, evaluate,
 interpret — on a dataset that stresses a different part of it. Notebooks 4 and 5 work through the
 Tsetlin-machine **segmentation** literature paper by paper, reproducing what reproduces and
 saying so when it doesn't. The sixth introduces the graph Tsetlin machine, and the seventh is a
 walkthrough of `SegmentationTsetlinMachine` on generated street scenes; the eighth takes it to
-real colonoscopy images (Kvasir-SEG). The notebooks are
+real colonoscopy images (Kvasir-SEG). The ninth covers fuzzy clauses, and the tenth
+reproduces Noisy XOR, the benchmark of the original Tsetlin machine paper. The notebooks are
 stored without outputs; the results and runtimes below are from running them on the current
 release (RTX 3090 / RTX 3080), and yours will differ a little from run to run.
 
@@ -20,6 +21,7 @@ release (RTX 3090 / RTX 3080), and yours will differ a little from run to run.
 | [`07_segmentation_tsetlin.ipynb`](07_segmentation_tsetlin.ipynb) | synthetic street scenes (`make_scenes`) | `SegmentationTsetlinMachine` | Dense per-pixel labels: the row-prior floor, context from position literals and an OR-pooled pyramid, explaining one pixel, `patches_per_commit` and class-balanced feedback | ~0.95 mIoU with pyramid + position (row prior: 0.41) | ~3 min |
 | [`08_kvasir_seg_tsetlin.ipynb`](08_kvasir_seg_tsetlin.ipynb) | Kvasir-SEG (downloaded, 46 MB) | `SegmentationTsetlinMachine` | Real colonoscopy images: a location-prior floor, class-balanced feedback, early stopping, and clauses that show the model's shortcut ("pale and bright is polyp") | ~0.45 polyp Dice (location prior: 0.43) | ~6 min |
 | [`09_fuzzy_tsetlin.ipynb`](09_fuzzy_tsetlin.ipynb) | MNIST (torchvision) | `FuzzyTsetlinMachine`, `TsetlinMachine` | Fuzzy-pattern clauses: 20 clauses per class against 2 000, what a fuzzy clause contains, the tolerance `max_failed_literals`, batch size | ~0.96 with 20 clauses per class after 15 epochs (ordinary machine, 2 000 clauses per class: ~0.97) | ~1 min |
+| [`10_noisy_xor_tsetlin.ipynb`](10_noisy_xor_tsetlin.ipynb) | synthetic (`make_noisy_xor`) | `TsetlinMachine` | The original paper's benchmark: XOR from 40 % label noise, the learned rules (XOR cells next to junk clauses), sequential versus batched feedback, scaling `T` with the clauses | ~0.99 test accuracy | ~5 min (CPU) |
 
 ## The papers
 

@@ -16,12 +16,13 @@ PyPI. The datasets download on first use.
 | [Semantic segmentation](notebooks/07_segmentation_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/07_segmentation_tsetlin.ipynb) | synthetic street scenes | `SegmentationTsetlinMachine` | Per-pixel labels: the row-prior floor, context from position literals and a pyramid, explaining a pixel, `patches_per_commit` | ~3 min |
 | [Polyp segmentation (Kvasir-SEG)](notebooks/08_kvasir_seg_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/08_kvasir_seg_tsetlin.ipynb) | Kvasir-SEG (downloaded) | `SegmentationTsetlinMachine` | Real colonoscopy images: a location-prior floor, class-balanced feedback, early stopping, and clauses that expose the model's shortcut | ~6 min |
 | [Fuzzy clauses on MNIST](notebooks/09_fuzzy_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/09_fuzzy_tsetlin.ipynb) | MNIST (torchvision) | `FuzzyTsetlinMachine`, `TsetlinMachine` | Fuzzy-pattern clauses: 20 clauses per class against 2 000, what a fuzzy clause contains, the tolerance `max_failed_literals`, batch size | ~1 min |
+| [Noisy XOR](notebooks/10_noisy_xor_tsetlin.ipynb) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vlbthambawita/torchtsetlin/blob/main/examples/notebooks/10_noisy_xor_tsetlin.ipynb) | synthetic (`make_noisy_xor`) | `TsetlinMachine` | The original paper's benchmark: learning XOR from 40 % label noise, reading the rules back, sequential versus batched feedback, scaling `T` with the clauses | ~5 min (CPU) |
 
 ## Running in Colab
 
 * For notebooks 2–9 choose *Runtime → Change runtime type → T4 GPU* before running. A T4 is
   slower than the RTX 3090 and 3080 the runtimes above were measured on, so expect them to take longer.
-  Notebook 1 runs on the CPU.
+  Notebooks 1 and 10 run on the CPU.
 * The Colab links open the notebooks from the `main` branch on GitHub.
 * Colab already has torch, torchvision, scikit-learn, matplotlib and pandas; the setup cell only
   adds torchtsetlin.
