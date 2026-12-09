@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 (2026-12-09)
 
 **Changed: `QuantileOneHotEncoder` follows the bins of scikit-learn 1.10** (issue #67).
 scikit-learn 1.10 no longer drops an inner quantile edge that equals the column maximum, so
