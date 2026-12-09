@@ -1,0 +1,424 @@
+{
+  "paper_id": "2024_A_Novel_TM_with_Enhanced_Generalization_RegTM_Electronics13_3825",
+  "extracted": {
+    "by": "agent",
+    "date": "2026-12-09",
+    "pages_read": "1-13"
+  },
+  "paper": {
+    "primary_task_family": "classification",
+    "code_available": false,
+    "seeds_stated": false,
+    "hyperparameters_complete": "partial",
+    "interpretability_evidence": "none",
+    "evidence": {
+      "code_available": "Sec. 5.1, p. 7: only the tmu repository is cited; no code of the paper",
+      "seeds_stated": "no seeds or run counts mentioned",
+      "hyperparameters_complete": "C, T, epochs, k, p and drop probabilities are given; s, TA states, Booleanization are not",
+      "interpretability_evidence": "Sec. 6, p. 10: 'we do not specifically focus on the interpretability of TM'"
+    }
+  },
+  "usages": [
+    {
+      "usage_index": 0,
+      "dataset_id": "mnist",
+      "task_family": "classification",
+      "setting_tags": [],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "image",
+      "synthetic": false,
+      "domain": "vision",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "not_reported"
+      },
+      "preprocessing": [],
+      "booleanization": {
+        "method": "not_reported",
+        "bits_per_feature": "not_reported",
+        "n_bins": "not_reported",
+        "threshold": "not_reported",
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "not_reported",
+        "description": "The paper does not describe the Booleanization."
+      },
+      "split": {
+        "protocol": "official",
+        "k_folds": null,
+        "validation_used_for": "not_reported"
+      },
+      "evidence": {
+        "split": "Sec. 5.1, p. 7 (60,000 / 10,000 for MNIST; 50,000 / 10,000 for CIFAR10)",
+        "booleanization": "not described anywhere (pp. 1-11)"
+      }
+    },
+    {
+      "usage_index": 1,
+      "dataset_id": "cifar-10",
+      "task_family": "classification",
+      "setting_tags": [],
+      "label_type": "multiclass",
+      "n_classes": 10,
+      "modality": "image",
+      "synthetic": false,
+      "domain": "vision",
+      "task_detail": {
+        "n_classes": 10,
+        "label_type": "multiclass",
+        "class_balance": "balanced"
+      },
+      "preprocessing": [],
+      "booleanization": {
+        "method": "not_reported",
+        "bits_per_feature": "not_reported",
+        "n_bins": "not_reported",
+        "threshold": "not_reported",
+        "n_boolean_features": "not_reported",
+        "n_literals": "not_reported",
+        "fit_on": "not_reported",
+        "description": "The paper does not describe the Booleanization."
+      },
+      "split": {
+        "protocol": "official",
+        "k_folds": null,
+        "validation_used_for": "not_reported"
+      },
+      "evidence": {
+        "split": "Sec. 5.1, p. 7 (60,000 / 10,000 for MNIST; 50,000 / 10,000 for CIFAR10)",
+        "booleanization": "not described anywhere (pp. 1-11)",
+        "task_detail": "Sec. 5.1, p. 7: '6000 images per class'"
+      }
+    }
+  ],
+  "configs": [
+    {
+      "result_indices": [
+        0
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 1 header (C = 100, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": true,
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 1 header (C = 100, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'",
+        "selection_on_test": "Sec. 5.2, pp. 7-8: drop probabilities and k, p are those 'that give the highest accuracy'; no validation set is mentioned"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        12
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 200,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 1 header (C = 200, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": true,
+      "tm_config": {
+        "n_clauses": 200,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 1 header (C = 200, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'",
+        "selection_on_test": "Sec. 5.2, pp. 7-8: drop probabilities and k, p are those 'that give the highest accuracy'; no validation set is mentioned"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        24
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 2 header (C = 100, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": true,
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 2 header (C = 100, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'",
+        "selection_on_test": "Sec. 5.2, pp. 7-8: drop probabilities and k, p are those 'that give the highest accuracy'; no validation set is mentioned"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        36
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 200,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 2 header (C = 200, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "statistic": "final_epoch",
+      "n_runs": "not_reported",
+      "selection_on_test": true,
+      "tm_config": {
+        "n_clauses": 200,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 2 header (C = 200, T = 5000); Sec. 5.1, p. 7 (tmu repository, weighted TM)",
+        "statistic": "Sec. 5.2, p. 7: 'accuracy of the test dataset after 60 epochs'",
+        "selection_on_test": "Sec. 5.2, pp. 7-8: drop probabilities and k, p are those 'that give the highest accuracy'; no validation set is mentioned"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54
+      ],
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 3 caption (60 epochs, C = 100, T = 5000); Sec. 5.1 (tmu, weighted TM)"
+      },
+      "inferred": {}
+    },
+    {
+      "result_indices": [
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61
+      ],
+      "statistic": "not_reported",
+      "n_runs": "not_reported",
+      "selection_on_test": "not_reported",
+      "tm_config": {
+        "n_clauses": 100,
+        "clauses_scope": "not_reported",
+        "T": 5000,
+        "s": "not_reported",
+        "epochs": 60,
+        "n_states": "not_reported",
+        "state_bits": "not_reported",
+        "max_included_literals": null,
+        "patch_size": "not_reported",
+        "weighted": true,
+        "implementation": "tmu",
+        "hardware": "not_reported"
+      },
+      "evidence": {
+        "tm_config": "Table 3 caption (60 epochs, C = 100, T = 5000); Sec. 5.1 (tmu, weighted TM)"
+      },
+      "inferred": {}
+    }
+  ],
+  "corrections": [],
+  "notes": "Record and sidecar were written in the same pass from the PDF text (pymupdf), so there are no corrections. Whether C counts clauses per class is not stated. Table 2 caption and text disagree on which drop probability is 0.4; Table 2 and text disagree on p for WER on CIFAR10 (1.0 vs 0.1); the record follows the tables. The selection of k, p and drop probabilities by highest accuracy is read as selection on the test set because only test accuracy is reported and no validation split is mentioned. Run times are printed as 00:08:10 and read as hh:mm:ss."
+}
