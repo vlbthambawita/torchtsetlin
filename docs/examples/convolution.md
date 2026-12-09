@@ -1,7 +1,7 @@
 # Convolution on generated data
 
 Four small scripts that each take a minute or less and need no download. They cover the
-convolutional models that [MNIST](mnist.md) does not: 1-D sequences, 3-D volumes and
+convolutional models that [MNIST](notebooks/11_mnist_models.ipynb) does not: 1-D sequences, 3-D volumes and
 convolutional regression, plus a controlled look at what `position_encoding` actually does. See
 [Convolution](../concepts/convolution.md) for the algorithm.
 
@@ -62,7 +62,7 @@ budget, lands anywhere between 0.55 and 0.91.
     `position_encoding=True` lets a clause demand *where* it matches. On a task where the
     shape can sit anywhere that is only a way to overfit: accuracy drops from 1.000 to about
     0.5 (`--position-encoding`). Digits are the opposite case — see
-    [MNIST](mnist.md#variations-the-script-exposes) — so check this flag before suspecting
+    [MNIST](notebooks/11_mnist_models.ipynb) — so check this flag before suspecting
     the feedback code.
 
 ## Sequences and signals

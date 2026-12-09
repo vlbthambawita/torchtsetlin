@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Docs: the MNIST example is a notebook.** `examples/notebooks/11_mnist_models.ipynb` (opens in
+Google Colab) replaces the MNIST example page: the flat, convolutional, coalesced and fuzzy
+machines trained on the same data, with the booleanization, `stride`, position literals and a
+shared clause pool varied one at a time. The old page address forwards to the notebook.
+
 **New: raw images from `BooleanImageDataset`.** `booleanize=False` returns the images
 unencoded, as floats `(N, 1, 28, 28)` (or `(N, 784)` with `flatten=True`) scaled to `[0, 1]`,
 as the tabular and text datasets already allowed. Fit any encoder on the training split

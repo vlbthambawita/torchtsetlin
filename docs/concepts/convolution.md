@@ -148,7 +148,7 @@ the best of the per-block winners, so the draw has the same distribution. Set
 ## Runnable examples
 
 Walked through in [Convolution on generated data](../examples/convolution.md) and
-[MNIST](../examples/mnist.md):
+[MNIST](../examples/notebooks/11_mnist_models.ipynb):
 
 | script | model | what it demonstrates |
 |---|---|---|

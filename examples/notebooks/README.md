@@ -1,12 +1,13 @@
 # Example notebooks
 
-Ten end-to-end walkthroughs. The first three cover the same arc — booleanize, train, evaluate,
+Eleven end-to-end walkthroughs. The first three cover the same arc — booleanize, train, evaluate,
 interpret — on a dataset that stresses a different part of it. Notebooks 4 and 5 work through the
 Tsetlin-machine **segmentation** literature paper by paper, reproducing what reproduces and
 saying so when it doesn't. The sixth introduces the graph Tsetlin machine, and the seventh is a
 walkthrough of `SegmentationTsetlinMachine` on generated street scenes; the eighth takes it to
 real colonoscopy images (Kvasir-SEG). The ninth covers fuzzy clauses, and the tenth
-reproduces Noisy XOR, the benchmark of the original Tsetlin machine paper. The notebooks are
+reproduces Noisy XOR, the benchmark of the original Tsetlin machine paper. The eleventh is the
+MNIST example of the documentation: every model family on the same digits. The notebooks are
 stored without outputs; the results and runtimes below are from running them on the current
 release (RTX 3090 / RTX 3080), and yours will differ a little from run to run.
 
@@ -22,6 +23,7 @@ release (RTX 3090 / RTX 3080), and yours will differ a little from run to run.
 | [`08_kvasir_seg_tsetlin.ipynb`](08_kvasir_seg_tsetlin.ipynb) | Kvasir-SEG (downloaded, 46 MB) | `SegmentationTsetlinMachine` | Real colonoscopy images: a location-prior floor, class-balanced feedback, early stopping, and clauses that show the model's shortcut ("pale and bright is polyp") | ~0.45 polyp Dice (location prior: 0.43) | ~6 min |
 | [`09_fuzzy_tsetlin.ipynb`](09_fuzzy_tsetlin.ipynb) | MNIST (torchvision) | `FuzzyTsetlinMachine`, `TsetlinMachine` | Fuzzy-pattern clauses: 20 clauses per class against 2 000, what a fuzzy clause contains, the tolerance `max_failed_literals`, batch size | ~0.96 with 20 clauses per class after 15 epochs (ordinary machine, 2 000 clauses per class: ~0.97) | ~1 min |
 | [`10_noisy_xor_tsetlin.ipynb`](10_noisy_xor_tsetlin.ipynb) | synthetic (`make_noisy_xor`) | `TsetlinMachine` | The original paper's benchmark: XOR from 40 % label noise, the learned rules (XOR cells next to junk clauses), sequential versus batched feedback, scaling `T` with the clauses | ~0.99 test accuracy | ~5 min (CPU) |
+| [`11_mnist_models.ipynb`](11_mnist_models.ipynb) | MNIST (torchvision) | `TsetlinMachine`, `ConvTsetlinMachine`, `ConvCoalescedTsetlinMachine`, `FuzzyTsetlinMachine` | The MNIST example: flat, convolutional, coalesced and fuzzy machines on the same data; booleanization, `stride` and position literals varied one at a time | ~0.954 flat, ~0.972 convolutional (3 epochs), ~0.955 fuzzy with 20 clauses per class | ~15 min (32-core CPU) |
 
 ## The papers
 

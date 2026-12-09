@@ -102,6 +102,6 @@ python examples/mnist_conv.py --clauses 2000 --T 2500 --epochs 30
 MNIST downloads to `--root` (default `./data`, gitignored) on first use.
 
 The same material in the documentation site: [Convolution on generated
-data](../docs/examples/convolution.md) and [MNIST](../docs/examples/mnist.md) walk through
+data](../docs/examples/convolution.md) and [MNIST](notebooks/11_mnist_models.ipynb) walk through
 these scripts, [`docs/concepts/convolution.md`](../docs/concepts/convolution.md) has the
 algorithm, and [`docs/benchmarks.md`](../docs/benchmarks.md) the throughput numbers.
