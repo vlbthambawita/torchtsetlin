@@ -338,10 +338,13 @@ class QuantileOneHotEncoder(BooleanEncoder):
     bin (exactly one is true), each categorical column one Boolean per category.
 
     The bins are those of scikit-learn's ``KBinsDiscretizer(n_bins, strategy="quantile")``
-    with linear quantiles: :meth:`fit` computes the edges at the training quantiles
-    ``k / n_bins`` (``k = 0..n_bins``), drops edges closer than ``1e-8`` to the previous one
-    (so a column with few distinct values gets fewer bins), and a value ``v`` falls into bin
-    ``#{inner edges <= v}``. Values outside the training range go to the first or last bin.
+    with linear quantiles (scikit-learn 1.10 or newer): :meth:`fit` computes the edges at the
+    training quantiles ``k / n_bins`` (``k = 0..n_bins``), drops edges closer than ``1e-8`` to
+    the previous one (so a column with few distinct values gets fewer bins), and a value ``v``
+    falls into bin ``#{inner edges <= v}``. The last edge, the maximum, takes no part in the
+    dropping: an inner edge equal to the maximum is kept, so the values at the maximum get a
+    bin of their own (scikit-learn before 1.10, and torchtsetlin up to 0.10.0, merged them
+    with the bin below). Values outside the training range go to the first or last bin.
 
     Args:
         n_bins: bins per numeric column.
@@ -417,9 +420,13 @@ class QuantileOneHotEncoder(BooleanEncoder):
                 n_out[j] = int(next(cats)) if cats is not None else int(x[:, j].max().item()) + 1
                 continue
             e = torch.quantile(x[:, j].double(), q)
+            # scikit-learn >= 1.10: the last edge (the maximum) takes no part in the
+            # de-duplication, so an inner edge equal to the maximum stays a boundary and the
+            # values at the maximum get a bin of their own
+            e = e[:-1]
             keep = torch.ones_like(e, dtype=torch.bool)
             keep[1:] = torch.diff(e) > 1e-8
-            e = e[keep][1:-1]  # inner edges
+            e = e[keep][1:]  # inner edges
             edges[j, : e.numel()] = e.float()
             n_out[j] = e.numel() + 1
         self.edges, self.n_out, self.categorical = edges, n_out, cat

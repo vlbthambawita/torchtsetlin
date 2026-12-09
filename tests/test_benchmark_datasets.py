@@ -192,18 +192,36 @@ def test_random_oversample_tops_up_every_class():
 
 def test_quantile_one_hot_matches_sklearn_bins():
     sk = pytest.importorskip("sklearn.preprocessing")
+    import sklearn
+
+    # 1.10 keeps an inner edge that equals the maximum (issue #67); older versions drop it
+    if tuple(int(v) for v in sklearn.__version__.split(".")[:2]) < (1, 10):
+        pytest.skip("QuantileOneHotEncoder follows the bins of scikit-learn >= 1.10")
     rng = np.random.default_rng(0)
     x = np.c_[rng.normal(size=500), rng.integers(0, 3, 500), rng.exponential(size=500),
               rng.integers(0, 30, 500)].astype(np.float32)
     test = (rng.normal(size=(200, 4)) * 5).astype(np.float32)
-    kw = {"quantile_method": "linear"} if "quantile_method" in sk.KBinsDiscretizer().get_params() else {}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # "bins whose width are too small are removed"
-        ref = sk.KBinsDiscretizer(10, encode="ordinal", strategy="quantile", subsample=None, **kw).fit(x)
+        ref = sk.KBinsDiscretizer(10, encode="ordinal", strategy="quantile", subsample=None,
+                                  quantile_method="linear").fit(x)
     enc = QuantileOneHotEncoder(10).fit(x)
     assert (enc.bins(x).numpy() == ref.transform(x)).all()
     assert (enc.bins(test).numpy() == ref.transform(test)).all()
     assert enc.n_out.tolist() == [len(e) - 1 for e in ref.bin_edges_]
+
+
+def test_quantile_one_hot_keeps_a_bin_for_the_maximum():
+    # issue #67, without scikit-learn: the quantiles of this column are
+    # [0 0 0 0 1 1 1 2 2 2 2]; the inner edge 2 equals the maximum and must stay
+    x = torch.tensor([0.0] * 32 + [1.0] * 33 + [2.0] * 35).unsqueeze(1)
+    enc = QuantileOneHotEncoder(10).fit(x)
+    assert enc.n_out.tolist() == [3]
+    assert enc.edges[0, :2].tolist() == [1.0, 2.0] and torch.isinf(enc.edges[0, 2:]).all()
+    assert enc.bins(torch.tensor([[-1.0], [0.0], [1.0], [1.5], [2.0], [9.0]])).flatten().tolist() == [0, 0, 1, 1, 2, 2]
+    # a constant column is one bin, a continuous one keeps all of them
+    assert QuantileOneHotEncoder(10).fit(torch.ones(50, 1)).n_out.tolist() == [1]
+    assert QuantileOneHotEncoder(10).fit(torch.arange(100.0).unsqueeze(1)).n_out.tolist() == [10]
 
 
 def test_quantile_one_hot_categorical_columns_names_and_reload():

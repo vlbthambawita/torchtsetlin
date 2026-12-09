@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Changed: `QuantileOneHotEncoder` follows the bins of scikit-learn 1.10** (issue #67).
+scikit-learn 1.10 no longer drops an inner quantile edge that equals the column maximum, so
+the values at the maximum get a bin of their own; before, they shared the bin below (a column
+with the values 0, 1, 2 in equal shares got two bins, 1 and 2 together, and now gets three).
+The encoder does the same now. **This changes the encoding** of every numeric column in which
+at least `1 / n_bins` of the training values sit at the maximum: it gains one bin, so the
+tabular benchmark datasets can come out wider and results measured on them before are not
+directly comparable. Continuous columns are not affected. Saved encoders still load and keep
+their old bins. The comparison test runs against scikit-learn 1.10 or newer only.
+
 **Docs: the MNIST example is a notebook.** `examples/notebooks/11_mnist_models.ipynb` (opens in
 Google Colab) replaces the MNIST example page: the flat, convolutional, coalesced and fuzzy
 machines trained on the same data, with the booleanization, `stride`, position literals and a
